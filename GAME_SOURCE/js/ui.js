@@ -5528,34 +5528,58 @@
             const bb = (JD[b].META && JD[b].META.bookNumber) || 999;
             return ba !== bb ? ba - bb : a.localeCompare(b);
           });
+        const SHELF_MAP = {
+          PRE_TIANGU_FALL: 'S_PTF',
+          EQUIPMENT_EPICS: 'S_EQP',
+          PACK_7_SIX_BEAST_KINGS: 'S_SAGA',
+          PACK_6_NINE_BEND_RIVER: 'S_SAGA',
+          LORE_VAULT_GAPS_AND_PILLARS: 'S_VAULT',
+          PATH_LORE_31: 'S_PATH',
+          SPECIALIZED_LORE: 'S_SPEC',
+          WORLD_CHRONICLES_PACKS_1_4: 'S_WORLD',
+          GEOGRAPHY_AND_MEMORY: 'S_GEO',
+          MAJOR_EPICS_AND_REALMS: 'S_EPIC'
+        };
         extraKeys.forEach((ek, idx) => {
           const obj = JD[ek];
           const num = (obj.META && obj.META.bookNumber) || (45 + idx);
           const title = (obj.META && (obj.META.titleTh || obj.META.shortTitleTh)) || ek.replace(/^LORE_CHRONICLE_/, '');
-          BOOKS.push({ k: 'BX_' + num + '_' + idx, cat: 'EXT', label: num + '. 📖 ' + title, data: obj });
+          const shelfCat = (obj.META && obj.META.category && SHELF_MAP[obj.META.category]) || 'EXT';
+          BOOKS.push({ k: 'BX_' + num + '_' + idx, cat: shelfCat, label: num + '. 📖 ' + title, data: obj });
         });
       }
-      const extCount = BOOKS.filter(b => b.cat === 'EXT').length;
-      const selCat = UI.loreChronicleCat || 'ALL';
+      const cntCat = c => BOOKS.filter(b => b.cat === c).length;
+      const selCat = UI.loreChronicleCat || 'CORE';
       const CATS = [
         ['ALL', '📚 ทั้งหมด (' + BOOKS.length + ')'],
-        ['CORE', '👑 11 ปฐมบทหลัก'],
-        ['ERAS', '⏳ 23 มหากาพย์ยุค 2–94'],
-        ['ANTH', '🏮 6 วิถีเจียงหู'],
-        ['EVTS', '🌀 4 ระบบประเพณี-มิติลับ'],
-        ...(extCount > 0 ? [['EXT', '📜 หอจดหมายเหตุขยาย (' + extCount + ' เล่ม)']] : [])
+        ['CORE', '👑 ปฐมบทหลัก (' + cntCat('CORE') + ')'],
+        ['ERAS', '⏳ มหากาพย์ยุค 2–94 (' + cntCat('ERAS') + ')'],
+        ['ANTH', '🏮 วิถีเจียงหู (' + cntCat('ANTH') + ')'],
+        ['EVTS', '🌀 ระบบ-มิติลับ (' + cntCat('EVTS') + ')'],
+        ...(cntCat('EXT') > 0 ? [['EXT', '📜 คลังเดิม B45–106 (' + cntCat('EXT') + ')']] : []),
+        ...(cntCat('S_PTF') > 0 ? [['S_PTF', '🌌 ก่อนเทียนกู่แตก (' + cntCat('S_PTF') + ')']] : []),
+        ...(cntCat('S_EQP') > 0 ? [['S_EQP', '⚔️ มหากาพย์ศาสตรา (' + cntCat('S_EQP') + ')']] : []),
+        ...(cntCat('S_SAGA') > 0 ? [['S_SAGA', '🐉 อสูรและสายน้ำ (' + cntCat('S_SAGA') + ')']] : []),
+        ...(cntCat('S_VAULT') > 0 ? [['S_VAULT', '🏛️ เสาหลักและรอยโหว่ (' + cntCat('S_VAULT') + ')']] : []),
+        ...(cntCat('S_PATH') > 0 ? [['S_PATH', '✨ ปกรณัม 31 วิถี (' + cntCat('S_PATH') + ')']] : []),
+        ...(cntCat('S_SPEC') > 0 ? [['S_SPEC', '🔎 ตำนานเฉพาะทาง (' + cntCat('S_SPEC') + ')']] : []),
+        ...(cntCat('S_WORLD') > 0 ? [['S_WORLD', '🗺️ คลังโลก 4 ภาค (' + cntCat('S_WORLD') + ')']] : []),
+        ...(cntCat('S_GEO') > 0 ? [['S_GEO', '⛰️ ภูมิศาสตร์-ความทรงจำ (' + cntCat('S_GEO') + ')']] : []),
+        ...(cntCat('S_EPIC') > 0 ? [['S_EPIC', '🌙 ฉางเย่-เทียนฝู (' + cntCat('S_EPIC') + ')']] : [])
       ];
-      h += '<div class="subtab-bar" style="margin:6px 0 6px 0;gap:5px">';
+      h += '<div class="subtab-bar" style="margin:6px 0 6px 0;gap:5px;flex-wrap:wrap">';
       for (const [ck, cl] of CATS) {
         h += '<button class="chip' + (selCat === ck ? ' g' : '') + '" data-do="set-lore-chronicle-cat" data-arg="' + ck + '">' + esc(cl) + '</button>';
       }
       h += '</div>';
       const shownBooks = selCat === 'ALL' ? BOOKS : BOOKS.filter(b => b.cat === selCat);
       const selK = UI.loreChronicleBook || 'P1';
-      const cur = BOOKS.find(b => b.k === selK) || shownBooks[0] || BOOKS[0];
-      h += '<div class="subtab-bar" style="margin:0 0 10px 0;gap:5px">';
+      const cur = shownBooks.find(b => b.k === selK) || shownBooks[0] || BOOKS[0];
+      const shelfStyle = shownBooks.length > 14 ? 'margin:0 0 10px 0;gap:5px;max-height:156px;overflow-y:auto;padding-bottom:4px' : 'margin:0 0 10px 0;gap:5px';
+      h += '<div class="subtab-bar" style="' + shelfStyle + '">';
       for (const b of shownBooks) {
-        h += '<button class="chip' + (cur.k === b.k ? ' b' : '') + '" data-do="set-lore-chronicle-book" data-arg="' + b.k + '">' + esc(b.label) + '</button>';
+        const shortLbl = b.label.length > 52 ? (b.label.slice(0, 51) + '…') : b.label;
+        h += '<button class="chip' + (cur.k === b.k ? ' b' : '') + '" title="' + esc(b.label) + '" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-do="set-lore-chronicle-book" data-arg="' + b.k + '">' + esc(shortLbl) + '</button>';
       }
       h += '</div>';
       const D = cur.data;
@@ -5592,8 +5616,8 @@
           h += '<div class="card" style="border-left:3px solid #34d399;margin-bottom:7px">'
             + '<b>' + esc((fg.num ? ('#' + fg.num + ' ') : '') + (fg.nameTh || fg.titleTh || '')) + '</b>'
             + (fg.titleTh && fg.nameTh ? (' <span class="muted" style="font-size:11.5px">— ' + esc(fg.titleTh) + '</span>') : '')
-            + (fg.definingDateTh || fg.eraSpanTh || fg.eraTh ? ('<div class="muted" style="font-size:11px;margin-top:2px">⏳ ' + esc(fg.definingDateTh || fg.eraSpanTh || fg.eraTh) + '</div>') : '')
-            + '<div style="font-size:12px;line-height:1.6;margin-top:4px">' + esc(fg.novelBiographyTh || fg.biographyTh || fg.bioTh || fg.roleSummaryTh || fg.personalityAndCraftTh || fg.summaryTh || fg.storyTh || '') + '</div>'
+            + (fg.definingDateTh || fg.eraSpanTh || fg.eraTh ? ('<div class="muted" style="font-size:11px;margin-top:2px">⏳ ' + esc(fg.definingDateTh || fg.eraSpanTh || fg.eraTh) + (fg.realmTh ? (' · ✦ ' + esc(fg.realmTh)) : '') + '</div>') : (fg.realmTh ? ('<div class="muted" style="font-size:11px;margin-top:2px">✦ ' + esc(fg.realmTh) + '</div>') : ''))
+            + '<div style="font-size:12px;line-height:1.6;margin-top:4px;white-space:pre-line">' + esc(fg.novelBiographyTh || fg.biographyTh || fg.bioTh || fg.roleSummaryTh || fg.personalityAndCraftTh || fg.summaryTh || fg.storyTh || '') + '</div>'
             + (fg.currentLocationAndHookTh || fg.possibleLocationTh ? ('<div class="muted" style="font-size:11px;margin-top:4px">📍 ' + esc(fg.currentLocationAndHookTh || fg.possibleLocationTh) + '</div>') : '')
             + '</div>';
         }
@@ -5606,7 +5630,8 @@
         ['🏮 12 เทศกาลประจำปี', D.TWELVE_MONTHLY_FESTIVALS],
         ['🌠 มหาเทศกาลหกคาบเวลา (10 ปี – 10 ยุค)', D.GRAND_FESTIVALS],
         ['🌑 สองเงาข้ามกาลเวลา (ยุคที่ 101 ปีที่ 1–9)', D.SHADOW_OPERATIVES_E101],
-        ['⚔️ ทำเนียบศาสตราและหลักฐานมรดกโศกนาฏกรรม', D.RELICS_AND_EVIDENCE],
+        [(meta && meta.bookNumber === 106 ? '⚔️ ทำเนียบศาสตราและหลักฐานมรดกโศกนาฏกรรม' : '📜 ทำเนียบโบราณวัตถุ ศาสตรา และหลักฐานบันทึก'), D.RELICS_AND_EVIDENCE],
+        ['🌙 เค้าโครงมหาวิถีที่ ๖๐ (นครราตรีฉางเย่)', D.PATH_60_PREVIEW],
         ['🌌 พิมพ์เขียวมหาวิถีที่ 59: วิถีดาราคล้อยทวนชะตา (6 สายย่อย)', D.PATH_59_PREVIEW],
         ['🤝 รหัสลับและมารยาทยุทธภพ', D.MARTIAL_ETIQUETTE_AND_SECRET_CODES],
         ['🍶 โรงเตี๊ยมในตำนาน', D.LEGENDARY_TAVERNS],

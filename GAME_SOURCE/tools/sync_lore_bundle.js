@@ -135,10 +135,18 @@ const loreFiles = [
 const onDisk = fs.readdirSync(path.join(root, 'data'))
   .filter(f => f.startsWith('lore_chronicle_') && f.endsWith('.js'))
   .map(f => 'data/' + f);
-const missingFromList = onDisk.filter(f => !loreFiles.includes(f));
-if (missingFromList.length) {
-  console.error('WARNING: Unlisted lore_chronicle files:', missingFromList);
-  process.exit(1);
+const extraOnDisk = onDisk
+  .filter(f => !loreFiles.includes(f))
+  .sort((a, b) => {
+    const ma = a.match(/lore_chronicle_b(\d+)_/i);
+    const mb = b.match(/lore_chronicle_b(\d+)_/i);
+    const na = ma ? parseInt(ma[1], 10) : 99999;
+    const nb = mb ? parseInt(mb[1], 10) : 99999;
+    return na !== nb ? na - nb : a.localeCompare(b);
+  });
+if (extraOnDisk.length) {
+  loreFiles.push(...extraOnDisk);
+  console.log(`Auto-discovered ${extraOnDisk.length} additional lore_chronicle file(s) (total ${loreFiles.length})`);
 }
 
 const targetPath = path.join(root, 'data/data_expansion.js');

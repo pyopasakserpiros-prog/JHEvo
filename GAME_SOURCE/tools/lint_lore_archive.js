@@ -102,6 +102,14 @@ for (const f of files) {
             seenIds.set(ev.id, f);
           }
         }
+        if (book.META && book.META.bookNumber >= 107) {
+          if (ev.worldYear === 48812 && /(?:เดือนสิบสองเหมันต์ลึก.{0,60}สุริยคราส|สุริยคราส.{0,60}เดือนสิบสองเหมันต์ลึก)/.test(String(ev.yearLabelTh || '') + ' ' + String(ev.novelNarrativeTh || ''))) {
+            errors.push(`${f} [${ev.id}]: Eclipse Lock violation — 48,812 uses Month 12 instead of Month 11`);
+          }
+          if (typeof ev.epoch !== 'number' || !Number.isInteger(ev.epoch)) {
+            errors.push(`${f} [${ev.id}]: missing integer epoch field on B107+ event`);
+          }
+        }
         if (typeof ev.worldYear === 'number' && ev.eraId) {
           const want = canonicalEra(ev.worldYear);
           if (!VALID_ERAS.has(ev.eraId)) {
@@ -120,6 +128,18 @@ for (const f of files) {
         if (typeof val === 'string' && prop2.endsWith('Th') && !NON_PROSE_TH_KEYS.has(prop2)) {
           const hits = val.match(RAW_CODE_PROSE_RE);
           if (hits) errors.push(`${f} [${prop2}]: raw game code leaked in prose: ${[...new Set(hits)].join(', ')}`);
+          if (book.META && book.META.bookNumber >= 107) {
+            if (/\u0E4D[\u0E48-\u0E4B]?\u0E32/.test(val)) {
+              errors.push(`${f} [${prop2}]: decomposed Thai sara-am (\\u0E4D\\u0E32) found`);
+            }
+            const metaLeak = val.match(/ผู้เล่น|สำนักผู้เล่น|ทีมพัฒนา|สถานะเอกสาร|Canon-Lock|Canon Lock|Checklist|วันเริ่มเกม|แพตช์เกม|ปลั๊กเชื่อมต่อ|ร่างพงศาวดาร|พิกัด \(50, 48\)/g);
+            if (metaLeak) {
+              errors.push(`${f} [${prop2}]: dev-meta or World Symmetry leak: ${[...new Set(metaLeak)].join(', ')}`);
+            }
+            if (/\|[^\n]+\|/.test(val)) {
+              errors.push(`${f} [${prop2}]: raw Markdown pipe table found in prose`);
+            }
+          }
         } else if (val && typeof val === 'object') {
           walk(val, prop2);
         }
