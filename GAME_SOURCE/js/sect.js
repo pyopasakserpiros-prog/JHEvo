@@ -102,6 +102,8 @@
   SECT.areBloodRelatives = (W, a, b) => {
     if (!a || !b) return false;
     if (a.id === b.id) return true;
+    const famA = (a.h && a.h.life && a.h.life.family) || {};
+    const famB = (b.h && b.h.life && b.h.life.family) || {};
     const getParents = u => {
       const pSet = new Set();
       if (Array.isArray(u.parentIds)) u.parentIds.forEach(id => id && pSet.add(id));
@@ -113,6 +115,10 @@
     };
     const pA = getParents(a), pB = getParents(b);
     if (pA.includes(b.id) || pB.includes(a.id)) return true;
+    if (Array.isArray(famA.children) && famA.children.includes(b.id)) return true;
+    if (Array.isArray(famB.children) && famB.children.includes(a.id)) return true;
+    if (Array.isArray(famA.siblings) && famA.siblings.includes(b.id)) return true;
+    if (Array.isArray(famB.siblings) && famB.siblings.includes(a.id)) return true;
     for (let i = 0; i < pA.length; i++) {
       if (pB.includes(pA[i])) return true;
     }
@@ -123,8 +129,10 @@
     for (const id of ancA) {
       if (id !== a.id && id !== b.id && ancB.has(id)) return true;
     }
-    const rAB = a.h && a.h.mind && a.h.mind.relations && a.h.mind.relations[b.id];
-    if (rAB && ['บุตร', 'บิดา', 'มารดา', 'พี่น้อง', 'ทายาท'].includes(rAB.bond)) return true;
+    const rAB = (a.h && a.h.mind && a.h.mind.relations && a.h.mind.relations[b.id]) || (SECT.rel && SECT.rel(a, b.id));
+    const rBA = (b.h && b.h.mind && b.h.mind.relations && b.h.mind.relations[a.id]) || (SECT.rel && SECT.rel(b, a.id));
+    const isBloodBond = rel => rel && typeof rel.bond === 'string' && (['บุตร', 'บิดา', 'มารดา', 'พี่น้อง', 'ทายาท'].includes(rel.bond) || rel.bond.includes('สายเลือดตระกูล'));
+    if (isBloodBond(rAB) || isBloodBond(rBA)) return true;
     return false;
   };
 
@@ -776,20 +784,21 @@
     WANDERING_DAO: { mission: 16, envoy: 14, wildwarden: 12 },
     TIDE_VOYAGER: { mission: 14, quartermaster: 12, vanguard: 10 },
     LEG_READ_FORM_BLADE: {"martial": 18, "vanguard": 16, "commander": 12},
-    LEG_TRIAGE_MERIDIAN: {"medicine": 20, "alchemy": 14, "quartermaster": 10},
-    LEG_STORM_CALLER_TEMPEST: {"wildwarden": 16, "mission": 14, "array": 12},
+    LEG_TRIAGE_MERIDIAN: {"healer": 20, "alchemy": 14, "quartermaster": 10},
+    LEG_STORM_CALLER_TEMPEST: {"wildwarden": 16, "mission": 14, "arraymaster": 12},
     LEG_JADE_CARAVAN_VOYAGER: {"quartermaster": 20, "mission": 18, "envoy": 14},
-    LEG_OATH_JUDGE_WARDEN: {"diplomacy": 20, "discipline": 18, "envoy": 16},
-    LEG_ASHEN_KILN_ALCHEMY: {"alchemy": 18, "forging": 18, "quartermaster": 16},
-    TRANS_CONSTELLATION_RELAY: {"medicine": 20, "array": 18, "commander": 14},
-    TRANS_FIELD_CLAUSE_SOVEREIGN: {"commander": 22, "martial": 16, "diplomacy": 14},
+    LEG_OATH_JUDGE_WARDEN: {"envoy": 20, "discipline": 18},
+    LEG_ASHEN_KILN_ALCHEMY: {"alchemy": 18, "forge": 18, "quartermaster": 16},
+    TRANS_CONSTELLATION_RELAY: {"healer": 20, "arraymaster": 18, "commander": 14},
+    TRANS_FIELD_CLAUSE_SOVEREIGN: {"commander": 22, "martial": 16, "envoy": 14},
     TRANS_TEMPO_SOVEREIGN: {"commander": 18, "vanguard": 16, "mission": 14},
-    TRANS_SEALKEEPER_FORBIDDEN_KEY: {"array": 20, "discipline": 18, "alchemy": 12},
-    TRANS_PRIMAL_VORTEX_MIRROR: {"martial": 16, "array": 16, "diplomacy": 14},
-    TRANS_DYNASTIC_MANDATE_WEAVER: {"diplomacy": 22, "commander": 20, "envoy": 18},
+    TRANS_SEALKEEPER_FORBIDDEN_KEY: {"arraymaster": 20, "discipline": 18, "alchemy": 12},
+    TRANS_PRIMAL_VORTEX_MIRROR: {"martial": 16, "arraymaster": 16, "envoy": 14},
+    TRANS_DYNASTIC_MANDATE_WEAVER: {"envoy": 22, "commander": 20},
     CORPSE_SOVEREIGN: { arraymaster: 14, steward: 14, vanguard: 12 },
     WRAITH_GRIEVANCE: { censor: 16, healer: 12, discipline: 12 },
-    DEATHLESS_CADAVER: { vanguard: 18, martial: 16, wildwarden: 12 }
+    DEATHLESS_CADAVER: { vanguard: 18, martial: 16, wildwarden: 12 },
+    FALLEN_STAR_DEFIANCE: { vanguard: 18, martial: 16, commander: 16, mission: 14 }
   };
   SECT.relevance = (post, n, W) => {
     const base = _origRelevance(post, n);
@@ -815,7 +824,7 @@
     (n.punished && n.punished > ((W && W.t) || 0)) ||
     (n.detainedUntilDay && n.detainedUntilDay > ((W && W.day) || 0)) || (n.federationDetainedUntilDay && n.federationDetainedUntilDay > ((W && W.day) || 0))
   ));
-  SECT.isOfficerAvailable = (W, n) => Boolean(n && !n.dead && !n.exiled && !n.away && !n.sealed && !n.sealedBt && !SECT.isNpcDetained(W, n));
+  SECT.isOfficerAvailable = (W, n) => Boolean(n && !n.dead && !n.exiled && !n.away && !n.sealed && !n.sealedBt && !(n.ext && n.ext.longevity && n.ext.longevity.stasis) && !SECT.isNpcDetained(W, n));
 
   const GOVERNANCE_ROLES = {
     treasury: { primary: 'administration', secondary: 'trading', nameTh: 'จัดบัญชีและลดรายจ่าย' },
@@ -1299,6 +1308,11 @@
       SECT.runByDeputy(W);
       return;
     }
+    if (m.away || SECT.isNpcDetained(W, m) || (m.ext && m.ext.longevity && m.ext.longevity.stasis)) {
+      SECT.processApplicants(W, m);
+      SECT.runByDeputy(W);
+      return;
+    }
     // 1) ตำแหน่งว่าง
     SECT.POST_IDS.forEach(post => {
       const h = SECT.holder(W, post);
@@ -1320,10 +1334,10 @@
     // 2) รองเจ้าสำนัก
     if (!S.deputyId || !W.byId[S.deputyId] || W.byId[S.deputyId].dead || W.byId[S.deputyId].exiled) {
       S.deputyId = null;
-      const cands = W.npcs.filter(n => !n.dead && !n.away && !n.exiled && n.rank >= 3 && n.id !== m.id && n.cult && (CULT.effectiveTechStage ? CULT.effectiveTechStage(n) : n.cult.stage) >= 3);
+      const cands = W.npcs.filter(n => !n.dead && !n.away && !n.exiled && !SECT.isNpcDetained(W, n) && !(n.ext && n.ext.longevity && n.ext.longevity.stasis) && n.rank >= 3 && n.id !== m.id && n.cult && (CULT.effectiveTechStage ? CULT.effectiveTechStage(n) : n.cult.stage) >= 3);
       if (cands.length && W.rng.chance(0.5)) {
         cands.sort((a, b) => (SECT.relationScore(m, b) * (1 - S.policy.meritocracy / 100) + (CULT.equivalentStage(b) * 8 + SECT.relevance('mission', b) * .3) * (S.policy.meritocracy / 100 + .3)) - (SECT.relationScore(m, a) * (1 - S.policy.meritocracy / 100) + (CULT.equivalentStage(a) * 8 + SECT.relevance('mission', a) * .3) * (S.policy.meritocracy / 100 + .3)));
-        const d = cands[0]; if (d.post) { S.posts[d.post] = null; d.post = null; }
+        const d = cands[0]; if (d.post) { S.posts[d.post] = null; d.post = null; } if (S.successorId === d.id) S.successorId = null;
         d.rank = 5; S.deputyId = d.id; d.sat = Math.min(100, (d.sat || 60) + 15); HC.experience(d, 'promoted', 1.2);
         W.log('appoint', d.h.name.given + ' ได้เป็นรองเจ้าสำนัก', [d.id]);
       }
@@ -1343,7 +1357,7 @@
       const uDec = (S.stones >= demand * 2 && HC.eff(m, 'personality.caution') >= 55)
         ? 'COMPENSATE_STONES'
         : (HC.eff(m, 'personality.loyalty') < 35 && HC.eff(m, 'personality.empathy') < 38)
-          ? 'SURRENDER_DEFECTOR'
+          ? 'EXTRADE_DEFECTOR'
           : 'PROTECT_AND_FIGHT';
       SECT.resolveDefectorUltimatum(W, uDec, { quiet: true });
     }
@@ -2876,12 +2890,11 @@
       const win = cands[0];
       const q = (ECO.pillQuality ? ECO.pillQuality(W, pillKey) : 1.0);
       if (!ECO.take(W, pillKey, 1)) return;
-      ECO.addPersonalPill(win, pillKey, 1, q);
+      ECO.addPersonalPill(win, pillKey, q, 1);
       const reason = (eff.btFor && win.cult && CULT.ready(win))
         ? 'หนุนทะลวงคอขวดวิถี ' + win.cult.path + ' ขั้น ' + win.cult.stage
         : 'จัดสรรโอสถชั้นสูงตามความเหมาะสมและผลงาน';
       const giftRow = { day: W.day, kind: 'PILL', itemId: pillKey, nameTh: ECO.name(pillKey), qty: 1, actorId: evaluator.id, recipientId: win.id, reason };
-      S.giftHistory = S.giftHistory || [];
       S.giftHistory = S.giftHistory || [];
       S.giftHistory.push(giftRow);
       if (S.giftHistory.length > 60) S.giftHistory.splice(0, S.giftHistory.length - 60);
@@ -4162,7 +4175,7 @@
       if (dest === 'sect') {
         ECO.add(W, canonId, qty);
         if (opts.autoUnlock && SECT.PATH_LIBRARY) {
-          SECT.PATH_LIBRARY.unlockPath(W, pKey, { source: 'EDITOR_SPAWN', quiet: true });
+          SECT.PATH_LIBRARY.unlockPath(W, pKey, { source: 'EDITOR_SPAWN', quiet: true, ignoreYear10Lock: true });
         }
       } else {
         npc.inv.mats = npc.inv.mats || {};
@@ -5219,7 +5232,7 @@
           const appId = candidate.apprenticeIds.find(id => W.byId && W.byId[id] && !W.byId[id].dead);
           if (appId) SECT.MENTORSHIP.transmitQi(W, candidate, appId, { preAscension: true, force: true });
         }
-        if (candidate.id === W.sect.masterId) SECT.succession(W, 'เจ้าสำนักจุติสู่แดนบน');
+        if (candidate.id === W.sect.masterId) SECT.succession(W, 'เจ้าสำนักบรรลุจุดสูงสุดโลกเบื้องล่างและเร้นกาย');
         candidate.cult.ascended = true;
         if (g.SIM && g.SIM.retire) g.SIM.retire(W, candidate);
         if (W.log) W.log('sect', '⚡ ' + attempt.candidateNameTh + ' ผ่านการรับทัณฑ์ประทับตราจุดสูงสุดแห่งโลกเบื้องล่าง (สมญานามเซียนเดินดินใต้ผืนฟ้า) ทิ้งเจตจำนงไว้ ณ ศาลบรรพชน · พรสืบทอด +' + Math.round((SECT.ascensionCultivationMultiplier(W) - 1) * 100) + '%', [candidate.id]);
@@ -5227,7 +5240,7 @@
           SECT.recordTimelineMilestone(W, {
             milestoneType: 'ASCENSION',
             icon: '🌩️',
-            titleTh: 'จุติสู่แดนเซียน: 「' + attempt.candidateNameTh + '」ฝ่าด่านทัณฑ์สวรรค์สำเร็จ!',
+            titleTh: 'บรรลุเซียนเดินดินใต้ผืนฟ้า: 「' + attempt.candidateNameTh + '」ผ่านทัณฑ์ประทับตราจุดสูงสุดโลกเบื้องล่าง!',
             descTh: 'ทิ้งป้ายวิญญาณมรดกและพรบรรพชนเร่งการบ่มเพาะไว้คุ้มครองศิษย์รุ่นหลัง',
             involvedIds: [candidate.id],
             quiet: true
@@ -5758,12 +5771,18 @@
     if (!ms || !Array.isArray(W.npcs)) return;
     // Automatically pair unbonded promising juniors with available elders every 5 days
     if ((W.day || 0) % 5 === 0) {
-      const elders = W.npcs.filter(n => n && !n.dead && !n.away && !n.exiled && n.cult && ((n.rank || 0) >= 3 || (CULT.equivalentStage ? CULT.equivalentStage(n) : n.cult.stage) >= 4) && (!Array.isArray(n.apprenticeIds) || n.apprenticeIds.length < MENTORSHIP.MAX_APPRENTICES));
+      const elders = W.npcs.filter(n => SECT.isOfficerAvailable(W, n) && n.cult && ((n.rank || 0) >= 3 || (CULT.equivalentStage ? CULT.equivalentStage(n) : n.cult.stage) >= 4) && (!Array.isArray(n.apprenticeIds) || n.apprenticeIds.length < MENTORSHIP.MAX_APPRENTICES));
       const juniors = W.npcs.filter(n => n && !n.dead && !n.away && !n.exiled && n.cult && !n.mentorId && (n.rank || 0) <= 2);
       if (elders.length && juniors.length) {
-        const mentor = elders[0];
-        const disc = juniors.find(j => j.cult.path === mentor.cult.path) || juniors[0];
-        if (mentor && disc) MENTORSHIP.formBond(W, mentor, disc);
+        let paired = false;
+        for (let ei = 0; ei < elders.length && !paired; ei++) {
+          const mentor = elders[ei];
+          const ordered = juniors.filter(j => j.id !== mentor.id && j.cult.path === mentor.cult.path).concat(juniors.filter(j => j.id !== mentor.id && j.cult.path !== mentor.cult.path));
+          for (let ji = 0; ji < ordered.length; ji++) {
+            const res = MENTORSHIP.formBond(W, mentor, ordered[ji]);
+            if (res && res.ok) { paired = true; break; }
+          }
+        }
       }
     }
   };
@@ -6652,8 +6671,9 @@
         if (p.h.state.hp < hm || (p.inj && p.inj.length)) {
           p.h.state.hp = Math.min(hm, (p.h.state.hp || hm) + Math.round(hm * 0.18));
           if (p.inj && p.inj.length) {
-            p.inj[0].until = Math.max(0, (p.inj[0].until || 60) - 60);
-            if (p.inj[0].until <= 0) p.inj.shift();
+            const nowT = W.t || 0;
+            p.inj[0].until = Math.max(nowT, (p.inj[0].until || nowT) - 60);
+            if (p.inj[0].until <= nowT) p.inj.shift();
           }
           healedCount++;
         }
@@ -7263,11 +7283,14 @@
 
     // Appoint new Deputy and elect new Designated Successor if available
     if (!S.deputyId) {
-      const depCands = (W.npcs || []).filter(n => n && !n.dead && !n.exiled && n.id !== S.masterId && (n.rank || 0) >= 3);
+      const depCands = (W.npcs || []).filter(n => n && !n.dead && !n.exiled && !n.away && !SECT.isNpcDetained(W, n) && !(n.ext && n.ext.longevity && n.ext.longevity.stasis) && n.id !== S.masterId && (n.rank || 0) >= 3);
       depCands.sort((a, b) => CULT.power(b) - CULT.power(a));
       if (depCands[0]) {
-        S.deputyId = depCands[0].id;
-        depCands[0].rank = Math.max(depCands[0].rank || 4, 5);
+        const dep = depCands[0];
+        if (dep.post) { S.posts[dep.post] = null; dep.post = null; }
+        if (S.successorId === dep.id) S.successorId = null;
+        S.deputyId = dep.id;
+        dep.rank = Math.max(dep.rank || 4, 5);
       }
     }
     if (!SECT.holder(W, 'disciples') && SECT.electSuccessor) {
@@ -7642,7 +7665,7 @@
     opts = opts || {};
     const dng = SECT.ensureDungeon(W);
     if (!dng) return null;
-    if (dng.prisoners.length === 0 && (opts.forceSpawn || ((W.day || 0) % 18 === 0))) {
+    if (dng.prisoners.length === 0 && opts.forceSpawn) {
       SECT.capturePrisoner(W);
     }
     if (dng.prisoners.length > 0 && (opts.forceResolve || ((W.day || 0) % 9 === 0))) {
@@ -7695,7 +7718,7 @@
   SECT.TIMELINE_TYPES = Object.freeze({
     FOUNDING: { id: 'FOUNDING', nameTh: 'ก่อตั้งสำนัก & บรรพจารย์', icon: '🏛️' },
     SUCCESSION: { id: 'SUCCESSION', nameTh: 'สถาปนาเจ้าสำนักแต่ละรุ่น', icon: '👑' },
-    ASCENSION: { id: 'ASCENSION', nameTh: 'บรรลุขั้นเซียนเหินเวหา', icon: '🌩️' },
+    ASCENSION: { id: 'ASCENSION', nameTh: 'บรรลุจุดสูงสุดโลกเบื้องล่าง (เซียนเดินดิน)', icon: '🌩️' },
     WAR_VICTORY: { id: 'WAR_VICTORY', nameTh: 'ชัยชนะในสงครามใหญ่ & ยึดจุดยุทธศาสตร์', icon: '⚔️' },
     LEGENDARY_CRAFT: { id: 'LEGENDARY_CRAFT', nameTh: 'รังสรรค์ศาสตราวุธระดับตำนาน', icon: '🗡️' },
     COMPANION_BLOODLINE: { id: 'COMPANION_BLOODLINE', nameTh: 'ผูกวาสนาคู่บำเพ็ญ & กำเนิดทายาทสายเลือด', icon: '💞' }
@@ -7838,7 +7861,7 @@
     // Synthesize any ascension records from ancestors
     const ancs = (S.ancestors && Array.isArray(S.ancestors)) ? S.ancestors : [];
     ancs.filter(a => a && a.status === 'ASCENDED').forEach((a, idx) => {
-      const title = 'ศิษย์บรรลุเซียนเหินเวหา: 「' + (a.nameTh || a.name) + '」ขึ้นสู่แดนเซียนเบื้องบน';
+      const title = 'ศิษย์บรรลุเซียนเดินดิน: 「' + (a.nameTh || a.name) + '」ก้าวถึงขีดสุดแห่งโลกเบื้องล่าง';
       if (!seenTitles.has(title)) {
         seenTitles.add(title);
         const d = a. enshrinedDay || a.day || 360;
@@ -7852,7 +7875,7 @@
           typeNameTh: SECT.TIMELINE_TYPES.ASCENSION.nameTh,
           icon: '🌩️',
           titleTh: title,
-          descTh: 'ฝ่าด่านทัณฑ์สวรรค์ 9 สายฟ้าสำเร็จและเหินเวหาขึ้นสู่เบื้องบน ทิ้งป้ายวิญญาณและพรบรรพชนไว้คุ้มครองสำนัก',
+          descTh: 'ผ่านด่านทัณฑ์สวรรค์ 9 สายฟ้าประทับตราจุดสูงสุดโลกเบื้องล่างก่อนเร้นกาย ทิ้งป้ายวิญญาณและพรบรรพชนไว้คุ้มครองสำนัก',
           involvedIds: a.npcId ? [a.npcId] : []
         });
       }
@@ -7869,6 +7892,29 @@
       return list.filter(x => x && x.milestoneType === filterType);
     }
     return list;
+  };
+
+  SECT.canBindCompanions = (W, a, b, opts) => {
+    opts = opts || {};
+    if (!a || !b || a.id === b.id) return { ok: false, reason: 'invalid-companion-pair' };
+    if (a.dead || b.dead || a.exiled || b.exiled) return { ok: false, reason: 'companion-unavailable' };
+    if (SECT.areBloodRelatives(W, a, b)) return { ok: false, reason: 'blood-relatives' };
+    if (!opts.force) {
+      if (HC.ageYears && (HC.ageYears(a) < 17 || HC.ageYears(b) < 17)) return { ok: false, reason: 'underage' };
+      const hasPartner = n => {
+        const cid = n.companionId || (n.h && n.h.companionId);
+        if (!cid) return false;
+        const p = W && W.byId && W.byId[cid];
+        return !!(p && !p.dead && !p.exiled && p.id !== (n === a ? b.id : a.id));
+      };
+      if (hasPartner(a) || hasPartner(b)) return { ok: false, reason: 'already-paired' };
+      const isCelibate = n => !!(
+        (n.cult && n.cult.path === 'BUDDHA_DHARMA' && /MONASTIC|PRECEPT|CELIBATE/i.test(n.cult.sub || '')) ||
+        (n.voluntaryVow && n.voluntaryVow.active && n.voluntaryVow.id === 'VOW_CELIBACY')
+      );
+      if (isCelibate(a) || isCelibate(b)) return { ok: false, reason: 'celibate' };
+    }
+    return { ok: true };
   };
 
   SECT.bindTaoistCompanions = (W, npcAOrId, npcBOrId, opts) => {
@@ -7888,6 +7934,7 @@
         for (let j = i + 1; j < alive.length; j++) {
           const n1 = alive[i], n2 = alive[j];
           if (n1.companionId || n2.companionId) continue;
+          if (!SECT.canBindCompanions(W, n1, n2, opts).ok) continue;
           const r12 = SECT.rel(n1, n2.id);
           const r21 = SECT.rel(n2, n1.id);
           const aff = Math.max(r12.a || 0, r21.a || 0, r12.l || 0, r21.l || 0);
@@ -7902,8 +7949,8 @@
         b = b || bestPair[1];
       }
     }
-    if (!a || !b || a.id === b.id) return { ok: false, reason: 'invalid-companion-pair' };
-    if (a.dead || b.dead || a.exiled || b.exiled) return { ok: false, reason: 'companion-unavailable' };
+    const romCheck = SECT.canBindCompanions(W, a, b, opts);
+    if (!romCheck.ok) return romCheck;
 
     const rAB = SECT.rel(a, b.id);
     const rBA = SECT.rel(b, a.id);
@@ -8367,13 +8414,14 @@
     const newlyBound = [];
 
     // 0. Autonomous Companion Rite for unmarried adult disciples with deep mutual love/affection (Idle play)
-    const unmarried = (W.npcs || []).filter(n => n && !n.dead && !n.exiled && !n.companionId && n.rank >= 1 && (!HC.ageYears || HC.ageYears(n) >= 16));
+    const unmarried = (W.npcs || []).filter(n => n && !n.dead && !n.exiled && !n.companionId && n.rank >= 1 && (!HC.ageYears || HC.ageYears(n) >= 17));
     for (let i = 0; i < unmarried.length; i++) {
       const n1 = unmarried[i];
       if (n1.companionId) continue;
       for (let j = i + 1; j < unmarried.length; j++) {
         const n2 = unmarried[j];
         if (n2.companionId) continue;
+        if (!SECT.canBindCompanions(W, n1, n2).ok) continue;
         const r12 = SECT.rel(n1, n2.id);
         const r21 = SECT.rel(n2, n1.id);
         if (Math.min(r12.a || 0, r21.a || 0) >= 72 && Math.max(r12.l || 0, r21.l || 0) >= 70) {
@@ -10204,7 +10252,7 @@
       // Personal relationship with proposer/master
       if (proposer && v.id !== proposer.id) {
         const rel = SECT.rel(v, proposer.id);
-        score += ((rel.a || 0) + (rel.t || 0) * 0.5 - (rel.g || 0) * 0.8) * 0.35;
+        score += ((rel.a || 0) + (rel.t || 0) * 0.5 + (rel.g || 0) * 0.4 - (rel.v || 0) * 0.8) * 0.35;
       }
 
       // Personality & Heart-Demon influence
@@ -11952,7 +12000,7 @@
       shortTh: 'ยอดเขากระบี่เมฆา',
       icon: '🗡️',
       isSoloPath: true,
-      paths: ['XIAN', 'CELESTIAL_WEATHER', 'CHRONO_EPOCH', 'SHADOW_SAMURAI', 'TIDE_VOYAGER', 'LEG_READ_FORM_BLADE', 'LEG_STORM_CALLER_TEMPEST', 'TRANS_TEMPO_SOVEREIGN'],
+      paths: ['XIAN', 'CELESTIAL_WEATHER', 'CHRONO_EPOCH', 'SHADOW_SAMURAI', 'TIDE_VOYAGER', 'LEG_READ_FORM_BLADE', 'LEG_STORM_CALLER_TEMPEST', 'TRANS_TEMPO_SOVEREIGN', 'FALLEN_STAR_DEFIANCE'],
       auraBonus: { cultRate: 0.14, swordPower: 0.10, p: { atk: 0.10, matk: 0.10 } },
       descTh: 'ยอดเขาเอกแห่งวิถีเซียนปราณและกระบี่เหินเมฆา โบนัสดาเมจอาวุธกระบี่ +10%'
     },
@@ -13982,7 +14030,8 @@
     TRANS_DYNASTIC_MANDATE_WEAVER: { path: 'TRANS_DYNASTIC_MANDATE_WEAVER', combatMechanic: 'KW_DAO_MANDATE_THREAD', elementalSpecialty: ['LIGHT_YANG'], facilityRole: 'High-Grade Dao Hall (ทอชะตาแผ่นดิน)', explorationRole: 'Seek ทอชะตาแผ่นดิน Provenance & Living Lore' },
     CORPSE_SOVEREIGN: { path: 'CORPSE_SOVEREIGN', combatMechanic: 'KW_DAO_BODY_MEMORY', elementalSpecialty: ['YIN_SHADOW'], facilityRole: 'High-Grade Dao Hall (จอมคุมศพ)', explorationRole: 'Seek จอมคุมศพ Provenance & Living Lore' },
     WRAITH_GRIEVANCE: { path: 'WRAITH_GRIEVANCE', combatMechanic: 'KW_DAO_GRIEVANCE_MATCH', elementalSpecialty: ['YIN_SHADOW'], facilityRole: 'High-Grade Dao Hall (วิญญาณแค้น)', explorationRole: 'Seek วิญญาณแค้น Provenance & Living Lore' },
-    DEATHLESS_CADAVER: { path: 'DEATHLESS_CADAVER', combatMechanic: 'KW_DAO_LIFE_INVERSION', elementalSpecialty: ['BLOOD_DEMON'], facilityRole: 'High-Grade Dao Hall (กายไร้ชีพ)', explorationRole: 'Seek กายไร้ชีพ Provenance & Living Lore' }
+    DEATHLESS_CADAVER: { path: 'DEATHLESS_CADAVER', combatMechanic: 'KW_DAO_LIFE_INVERSION', elementalSpecialty: ['BLOOD_DEMON'], facilityRole: 'High-Grade Dao Hall (กายไร้ชีพ)', explorationRole: 'Seek กายไร้ชีพ Provenance & Living Lore' },
+    FALLEN_STAR_DEFIANCE: { path: 'FALLEN_STAR_DEFIANCE', combatMechanic: 'KW_DAO_STAR_DEFIANCE', elementalSpecialty: ['ASTRAL', 'FIRE'], facilityRole: 'High-Grade Dao Hall (ดาราคล้อยทวนชะตา)', explorationRole: 'Year-10 Fallen Star Campaign & Star-Ash Mound Provenance' }
   });
 
   SECT.EXPERT_SYNTHESIS_V235 = Object.freeze({
@@ -14083,7 +14132,7 @@
       if ((W.sect.stones || 0) < demand) {
         return { ok: false, reason: 'insufficient-stones', required: demand, available: W.sect.stones || 0 };
       }
-      if (ECO && ECO.spend) ECO.spend(W, demand, 'จ่ายค่าชดเชยยุติการไล่ล่าศิษย์แปรพักตร์แก่ ' + ult.sectNameTh);
+      if (ECO && ECO.pay) ECO.pay(W, demand, 'จ่ายค่าชดเชยยุติการไล่ล่าศิษย์แปรพักตร์แก่ ' + ult.sectNameTh);
       else W.sect.stones -= demand;
       if (homeSect) {
         homeSect.treasury = (homeSect.treasury || 0) + demand;
@@ -14109,7 +14158,7 @@
       return { ok: true, decision: dec, paidStones: demand, ultimatum: ult };
     }
 
-    if (dec === 'EXTRADE_DEFECTOR') {
+    if (dec === 'EXTRADE_DEFECTOR' || dec === 'SURRENDER_DEFECTOR') {
       if (defNpc) {
         defNpc.exiled = true;
         if (g.SIM && g.SIM.retire) g.SIM.retire(W, defNpc);
@@ -14165,7 +14214,7 @@
       pObj.vault.stones = pObj.treasuryStones;
     } else if ((W.sect.stones || 0) >= costStones) {
       paidFrom = 'CENTRAL_TREASURY';
-      if (ECO && ECO.spend) ECO.spend(W, costStones, 'งบเสบียงทัพสำรวจประจำ' + pObj.nameTh);
+      if (ECO && ECO.pay) ECO.pay(W, costStones, 'งบเสบียงทัพสำรวจประจำ' + pObj.nameTh);
       else W.sect.stones -= costStones;
     } else {
       return { ok: false, reason: 'insufficient-stones', required: costStones };
@@ -14303,7 +14352,8 @@
     tb.activeCases.splice(idx, 1);
 
     const offender = W.byId && W.byId[cItem.offenderId];
-    const pol = SECT.ensureInternalPolitics ? SECT.ensureInternalPolitics(W) : (W.sect.politics || {});
+    if (SECT.ensureHierarchyAndPolitics) SECT.ensureHierarchyAndPolitics(W);
+    const pol = W.sect.internalPolitics || W.sect.politics || {};
 
     if (vKey === 'LENIENT_WARNING') {
       tb.stats.pardoned = (tb.stats.pardoned || 0) + 1;
@@ -14694,7 +14744,7 @@
     const spymaster = SECT.holder(W, 'spymaster') || SECT.holder(W, 'censor') || SECT.holder(W, 'discipline');
     const alive = (W.npcs || []).filter(n => n && !n.dead && !n.exiled && n.id !== W.sect.masterId);
     const suspect = alive.slice().sort((a, b) => {
-      const score = x => ((x.h && x.h.personality && x.h.personality.ambition) || 50) - ((x.h && x.h.values && x.h.values.integrity) || 50) + (x.rank || 1) * 10;
+      const score = x => ((x.h && x.h.personality && x.h.personality.ambition) || 50) - ((x.h && x.h.personality && x.h.personality.integrity) || 50) + (x.rank || 1) * 10;
       return score(b) - score(a);
     })[0] || alive[0];
     if (!suspect) return { ok: false, reason: 'no-suspect' };
@@ -14795,8 +14845,8 @@
         W.world.resourcePool.stones += payAmt;
       }
       pol.undercurrent = clamp((pol.undercurrent || 85) - 35, 0, 100);
-      if (ringleader && ringleader.h && ringleader.h.state) {
-        ringleader.h.state.sat = clamp((ringleader.h.state.sat || 50) + 25, 0, 100);
+      if (ringleader) {
+        ringleader.sat = clamp((ringleader.sat || 50) + 25, 0, 100);
       }
       crisis.status = 'RESOLVED_NEGOTIATED';
       crisis.resolvedDay = W.day || 360;
@@ -14837,8 +14887,8 @@
       pol.undercurrent = clamp((pol.undercurrent || 85) - 50, 0, 100);
       if (masterWon) {
         W.fame(15);
-        if (ringleader && ringleader.h && ringleader.h.state) {
-          ringleader.h.state.sat = clamp((ringleader.h.state.sat || 50) + 20, 0, 100);
+        if (ringleader) {
+          ringleader.sat = clamp((ringleader.sat || 50) + 20, 0, 100);
         }
       } else if (ringleader && !ringleader.dead) {
         W.fame(-10);
@@ -14846,6 +14896,8 @@
           master.rank = Math.max(4, (master.rank || 6) - 1);
         }
         if (ringleader.post) SECT.dismiss(W, ringleader.post, 'ก้าวขึ้นครองตราเจ้าสำนักจากการดวล');
+        if (W.sect.deputyId === ringleader.id) W.sect.deputyId = null;
+        if (W.sect.successorId === ringleader.id) W.sect.successorId = null;
         ringleader.rank = 6;
         W.sect.masterId = ringleader.id;
       }
@@ -14877,6 +14929,8 @@
       const rNpc = (W.byId && W.byId[rid]) || (W.npcs || []).find(n => n && n.id === rid);
       if (rNpc && rNpc.id !== W.sect.masterId) {
         if (rNpc.post) SECT.dismiss(W, rNpc.post, 'แยกตัวก่อตั้งสำนักกบฏ');
+        if (W.sect.deputyId === rNpc.id) W.sect.deputyId = null;
+        if (W.sect.successorId === rNpc.id) W.sect.successorId = null;
         rNpc.exiled = true;
         rNpc.splinterSectId = splinterSect.id;
         if (g.SIM && g.SIM.retire) g.SIM.retire(W, rNpc);
@@ -15112,9 +15166,10 @@
       W.world.resourcePool.stones += giftStones;
     }
 
-    // Pick a real valid technique from JD.MARTIAL.techniques to learn
-    const allTechs = (g.JD && g.JD.MARTIAL && Array.isArray(g.JD.MARTIAL.techniques)) ? g.JD.MARTIAL.techniques : [];
-    const learnedTechObj = allTechs.find(t => t && t.id && !(W.sect.library || []).includes(t.id)) || allTechs[0] || { id: 'TECH_EXCHANGE_SECRET_1', nameTh: 'เคล็ดวิชาประสานต่างสำนัก' };
+    const fseUnlocked = !!(W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+    const allTechs = (g.JD && g.JD.TECH && Array.isArray(g.JD.TECH.techniques)) ? g.JD.TECH.techniques : [];
+    const availTechs = allTechs.filter(t => t && t.id && (!t.year10Locked || fseUnlocked));
+    const learnedTechObj = availTechs.find(t => !(W.sect.library || []).includes(t.id)) || availTechs[0] || { id: 'TECH_EXCHANGE_SECRET_1', nameTh: 'เคล็ดวิชาประสานต่างสำนัก' };
     const learnedTechId = learnedTechObj.id;
 
     if (npc.cult) {
@@ -15238,8 +15293,10 @@
     let stolenTechId = null;
     let stolenRecipeId = null;
     if (mType === 'STEAL_SUTRA') {
-      const allTechs = (g.JD && g.JD.MARTIAL && Array.isArray(g.JD.MARTIAL.techniques)) ? g.JD.MARTIAL.techniques : [];
-      const pickTech = allTechs.find(t => t && t.id && !(W.sect.library || []).includes(t.id)) || allTechs[1] || { id: 'TECH_SPY_STOLEN_1', nameTh: 'คัมภีร์ลับจารชน' };
+      const fseUnlocked = !!(W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+      const allTechs = (g.JD && g.JD.TECH && Array.isArray(g.JD.TECH.techniques)) ? g.JD.TECH.techniques : [];
+      const availTechs = allTechs.filter(t => t && t.id && (!t.year10Locked || fseUnlocked));
+      const pickTech = availTechs.find(t => !(W.sect.library || []).includes(t.id)) || availTechs[1] || availTechs[0] || { id: 'TECH_SPY_STOLEN_1', nameTh: 'คัมภีร์ลับจารชน' };
       stolenTechId = pickTech.id;
       if (!W.sect.library.includes(stolenTechId)) W.sect.library.push(stolenTechId);
     } else if (mType === 'SABOTAGE_ARRAY') {
@@ -15695,7 +15752,7 @@
         g.EXPED.recordChronicle(W, {
           category: 'SECRET_REALM_NODE',
           reportFormat: 'SECRET_REALM_LOGBOOK',
-          storyThreadId: 'thread:tomb:' + site.id,
+          storyThreadId: 'thread:tomb:' + (site.siteId || site.id || 'ancient'),
           icon: '🏛️',
           involvedSects: [W.sect.name],
           involvedFigures: legacyUnlocked.layerHeroesTh,
@@ -16738,6 +16795,9 @@
     const avgReadiness = Math.round(reportsList.reduce((acc, r) => acc + r.readiness, 0) / Math.max(1, reportsList.length));
     const threatScore = clamp(30 + hostileSects * 12 + prisonerCount * 6 - Math.round((avgReadiness - 60) * 0.4), 10, 95);
     const options = Object.values(STRATEGIC_COUNCIL.AGENDA_CHOICES).map(c => Object.assign({}, c));
+    const topRecommendation = (threatScore >= 65 && options.some(o => o && o.id === 'FORTIFY_LOGISTICS'))
+      ? 'FORTIFY_LOGISTICS'
+      : ((options[0] && options[0].id) || 'FORTIFY_LOGISTICS');
 
     const councilReport = {
       sessionId: 'COUNCIL_' + (W.day || 1) + '_' + (++st.seq),
@@ -16749,6 +16809,7 @@
       threatLevel: threatScore >= 65 ? 'HIGH' : (threatScore >= 40 ? 'MODERATE' : 'LOW'),
       threatSummaryTh: 'ระดับภัยคุกคามรวม ' + threatScore + '/100 · ความพร้อมของ 6 ทำเนียบขุนนางเฉลี่ย ' + avgReadiness + '%',
       options,
+      topRecommendation,
       resolved: false,
       chosenAgendaId: null
     };
@@ -16765,7 +16826,8 @@
       councilReport,
       officerReports,
       reportsList,
-      options
+      options,
+      topRecommendation
     };
   };
 
@@ -16948,14 +17010,14 @@
       const fv = this.ensure(W);
       const alive = W.npcs.filter(u => u && !u.dead && !u.away && !u.foe && u.cult);
       if (!alive.length) return null;
-      const decisionMaker = alive.find(u => u.role === 'master') || alive.find(u => u.role === 'elder') || alive[0];
+      const decisionMaker = alive.find(u => u.id === W.sect.masterId) || alive.find(u => (u.rank || 0) >= 4) || alive[0];
       const pStats = decisionMaker.h && decisionMaker.h.personality || {};
       const integ = pStats.integrity != null ? pStats.integrity : 50;
       const agg = pStats.aggression != null ? pStats.aggression : 50;
       const darkPaths = new Set(['DEMON', 'VOID_HERETIC_PACT', 'DEVOURING_FLESH', 'NETHER_GRAVE', 'OCCULT_MAGE', 'VENOM_GU', 'CORPSE_SOVEREIGN', 'WRAITH_GRIEVANCE', 'DEATHLESS_CADAVER']);
       const isDarkLeader = darkPaths.has(decisionMaker.cult.path);
       const darkShare = alive.filter(u => darkPaths.has(u.cult.path)).length / alive.length;
-      const inDanger = !!(W.activeRaid || (g.COMBAT && g.COMBAT.fights && g.COMBAT.fights.some(f => f && !f.done && f.kind === 'raid')));
+      const inDanger = !!((W.threat && W.threat.raid) || (Array.isArray(W.fights) && W.fights.some(f => f && !f.over && f.kind === 'raid')));
       let avgStrain = 0, avgHd = 0, btReady = 0;
       for (let i = 0; i < alive.length; i++) {
         const u = alive[i];
@@ -17165,15 +17227,17 @@
 
     isPathUnlocked(W, pathId) {
       if (!pathId) return false;
+      if (CULT && CULT.isPathUnlocked && !CULT.isPathUnlocked(pathId, W)) return false;
       const lib = this.ensure(W);
       return !!(lib && lib.unlockedPaths.includes(pathId));
     },
 
     canDiscipleStudyPath(W, npc, pathId) {
       if (!pathId || !CULT.PATHS[pathId]) return false;
+      if (npc && npc.cult && npc.cult.path === pathId) return true;
+      if (CULT && CULT.isPathUnlocked && !CULT.isPathUnlocked(pathId, W)) return false;
       if (this.isPathUnlocked(W, pathId)) return true;
       if (npc && npc.mortalCult && npc.mortalCult.enlightenedByCrystal === pathId) return true;
-      if (npc && npc.cult && npc.cult.path === pathId) return true;
       return false;
     },
 
@@ -17183,6 +17247,9 @@
       const pKey = String(pathId || '').replace(/^MANUAL_PATH_/, '').trim().toUpperCase();
       if (!CULT || !CULT.PATHS || !CULT.PATHS[pKey]) {
         return { ok: false, reason: 'invalid-path', pathId: pKey };
+      }
+      if (!opts.ignoreYear10Lock && CULT && CULT.isPathUnlocked && !CULT.isPathUnlocked(pKey, W)) {
+        return { ok: false, reason: 'path-era-locked', pathId: pKey };
       }
       const lib = this.ensure(W);
       const already = lib.unlockedPaths.includes(pKey);
@@ -17934,9 +18001,10 @@
             if (!candidates.length) break;
             const pKey = ck.replace(/^CRYSTAL_PATH_/, '');
             if (!CULT.PATHS[pKey]) continue;
+            if (CULT.isPathUnlocked && !CULT.isPathUnlocked(pKey, W)) continue;
             let bestCand = null, bestSc = -1e9;
             for (const cand of candidates) {
-              const rows = CULT.majorPathScores ? CULT.majorPathScores(cand) : [];
+              const rows = CULT.majorPathScores ? CULT.majorPathScores(cand, W) : [];
               const row = rows.find(r => r.path === pKey);
               const sc = (row ? row.score : 50) + (cand.mortalCult && cand.mortalCult.targetPath === pKey ? 8 : 0);
               if (sc > bestSc) { bestSc = sc; bestCand = cand; }
@@ -18148,7 +18216,7 @@
             () => SECT.resolvePoliticalNomination(W, nomination.id, 'AUTO', {quiet:true}));
         }
         if ((S.internalPolitics?.undercurrent || 0) >= 35 && S.stones > 800 && e('personality.empathy') >= 45) add('appease','เจรจาลดความขัดแย้งเมื่อมีทรัพยากรพร้อม',1,30,()=>SECT.appeaseUndercurrent(W,'NEGOTIATE',{quiet:true}));
-        if (S.stones >= 5000 && e('personality.generosity') >= 55) add('stipend','พิจารณาบำเหน็จเพิ่มเติมเมื่อคลังมีส่วนเกิน',0.5,30,()=>SECT.payOfficeStipends(W,{quiet:true}));
+        if (S.stones >= 5000 && e('personality.empathy') >= 55) add('stipend','พิจารณาบำเหน็จเพิ่มเติมเมื่อคลังมีส่วนเกิน',0.5,30,()=>SECT.payOfficeStipends(W,{quiet:true}));
         for (const p of Object.values(S.peaks?.byId || {})) {
           if (!p.founded) continue;
           for (const role of ['MASTER','DEPUTY']) {
@@ -18883,10 +18951,11 @@
     const _origSpawnOffspring = SECT.spawnCompanionOffspring;
     SECT.spawnCompanionOffspring = (W, parentAOrId, parentBOrId, opts) => {
       const res = _origSpawnOffspring(W, parentAOrId, parentBOrId, opts);
-      if (res && (res.childNpc || res.child) && ECO && ECO.inheritTranscendentElixirBloodline) {
+      const child = res && (res.childNpc || res.child || res.npc);
+      if (child && ECO && ECO.inheritTranscendentElixirBloodline) {
         const a = typeof parentAOrId === 'object' ? parentAOrId : (W && W.byId && W.byId[parentAOrId]);
         const b = typeof parentBOrId === 'object' ? parentBOrId : (W && W.byId && W.byId[parentBOrId]);
-        ECO.inheritTranscendentElixirBloodline(W, a, b, res.childNpc || res.child);
+        ECO.inheritTranscendentElixirBloodline(W, a, b, child);
       }
       return res;
     };

@@ -21,7 +21,7 @@ function renderer(W) { return Object.assign({W,alpha:1,opts:{quality:'high'},t:1
 const W=g.SIM.create('legendary-vfx-identity',{masterIdx:0});
 const r=renderer(W);r.cam.x=W.npcs[0].x*16;r.cam.y=W.npcs[0].y*16;
 const techs=g.JD.TECH.techniques.filter(t=>t.legendary);
-assert.equal(techs.length,50);assert.equal(Object.keys(R.LEGENDARY_ART_VISUALS).length,50);
+assert.equal(techs.length,62);assert.equal(Object.keys(R.LEGENDARY_ART_VISUALS).length,62);
 assert.equal(Object.keys(R.LEGENDARY_GEAR_VISUALS).length,27);
 for(const quality of ['high','low']) for(const reduced of [false,true]) {
   r.opts.quality=quality;
@@ -30,7 +30,7 @@ for(const quality of ['high','low']) for(const reduced of [false,true]) {
     const c=recorder();r.drawLegendaryArtVfx(c.ctx,{techId:t.id,motif:t.fxKind,signatureVfx:g.SK.resolveSignatureVfx(t),angle:.3},.5,reduced);c.balanced();
     arts.add(JSON.stringify(c.ops));
   }
-  assert.equal(arts.size,47,`47 active legendary arts must remain distinct: ${quality}, reduced=${reduced}`);
+  assert.equal(arts.size,59,`59 active legendary arts must remain distinct: ${quality}, reduced=${reduced}`);
   for(const item of g.VC.LEGENDARY_EQUIPMENT) {
     const spec=R.resolveLegendaryGearVisual(item);assert(spec,`Missing relic ${item.id}`);
     const c=recorder();r.drawLegendaryRelicGlyph(c.ctx,spec,20,.6,reduced);c.balanced();relics.add(JSON.stringify(c.ops));

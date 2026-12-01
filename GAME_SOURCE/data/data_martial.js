@@ -53389,8 +53389,10 @@ JD.ITEMS.items.forEach(it => {
     v200: true,
     elementProfile: { mode: "INTRINSIC_WEIGHTED", primary: "ASTRAL", weights: { ASTRAL: 0.65, LIGHT_YANG: 0.20, YIN_SHADOW: 0.15 } },
     realmTraits: [
-      { id: "RT_FSE_STAR_PRESSURE", nameTh: "แรงกดดาราคล้อย", descTh: "แผ่แรงโน้มถ่วงดาราคล้อยกดทับศัตรูที่เข้าประชิด เพิ่มเจาะเกราะและต้านทานแรงผลัก" },
-      { id: "RT_FSE_DEFIANT_OATH", nameTh: "พันธะทวนชะตา", descTh: "ยิ่งเผชิญศัตรูระดับสูงกว่า ยิ่งเพิ่มเจตจำนงต้านทัณฑ์สวรรค์และฟื้นฟูเกจวิถีเร็วขึ้น" }
+      { minStage: 2, id: "RT_FSE_STAR_PRESSURE", nameTh: "แรงกดดาราคล้อย", descTh: "แผ่แรงโน้มถ่วงดาราคล้อยกดทับศัตรูที่เข้าประชิด เพิ่มเจาะเกราะและต้านทานแรงผลัก" },
+      { minStage: 4, id: "RT_FSE_DEFIANT_OATH", nameTh: "พันธะทวนชะตา", descTh: "ยิ่งเผชิญศัตรูระดับสูงกว่า ยิ่งเพิ่มเจตจำนงต้านทัณฑ์สวรรค์และฟื้นฟูเกจวิถีเร็วขึ้น" },
+      { minStage: 6, id: "RT_FSE_PEAR_ASH_WARD", nameTh: "ม่านเถ้าสาลี่คุ้มชีพจร", descTh: "กลั่นเถ้าดาราและกลีบสาลี่ขาวประคองเส้นชีพจร ลดแรงตีกลับและเสริมความทนทานกลางศึกยาว" },
+      { minStage: 8, id: "RT_FSE_FOURTH_VERSE_WILL", nameTh: "เจตจำนงวรรคที่สี่ไร้บทจบ", descTh: "หลอมปณิธานทวนชะตาเป็นเกราะจิตต้านทานจิตมารและเพิ่มอานุภาพกระบวนท่าสูงสุด" }
     ],
     stages: [
       { stage: 1, nameTh: "ขั้นที่ 1 • ยืนใต้ฟ้าปิด", lifespanMax: 110, combatPower: 135, breakthroughBaseChance: 0.80, tribulationLayers: 0, majorStageEquivalent: 1, effectiveTechStage: 1, resourceReq: "ปราณดาราและจิตใจแน่วแน่" },
@@ -53521,6 +53523,161 @@ JD.ITEMS.items.forEach(it => {
     }
   } else {
     JD.CULT.paths.FALLEN_STAR_DEFIANCE = path59;
+  }
+
+  if (JD.MARTIAL && Array.isArray(JD.MARTIAL.RESONANCE_SETS) && !JD.MARTIAL.RESONANCE_SETS.some(r => r && r.id === "RES_NINE_DAO_FALLEN_STAR_DEFIANCE")) {
+    JD.MARTIAL.RESONANCE_SETS.push({
+      id: "RES_NINE_DAO_FALLEN_STAR_DEFIANCE",
+      nameTh: "ชุดสัจธรรมมหาวิถี · ดาราคล้อย",
+      path: "FALLEN_STAR_DEFIANCE",
+      subpaths: path59.subPaths.map(s => s.id),
+      weaponTypes: ["SWORD", "SPEAR", "BLADE", "NEEDLE", "FAN", "ASTROLABE", "STAFF"],
+      armorTypes: ["ROBE", "LIGHT", "HEAVY"],
+      minTier: 4,
+      maxTier: 7,
+      elementFamily: ["ASTRAL", "EARTH_METAL", "WOOD_LIFE", "FIRE", "YIN_SHADOW", "LIGHT_YANG", "BLOOD_DEMON"],
+      slots: {
+        WEAPON: ["SWORD", "SPEAR", "BLADE", "NEEDLE", "FAN", "ASTROLABE", "STAFF"],
+        ARMOR: ["ROBE", "LIGHT", "HEAVY"],
+        ACCESSORY: ["CHARM", "RING", "BRACELET", "NECKLACE"]
+      },
+      bonus2: {
+        p: { matk: 0.08, atk: 0.06, acc: 0.06 },
+        f: { crit: 5, pen: 6, cast: 5 },
+        descTh: "2 ชิ้น: เปิดวงจรมหาวิถีดาราคล้อย เพิ่มพลังโจมตีและความแม่นยำ"
+      },
+      bonus3: {
+        p: { matk: 0.15, atk: 0.12, def: 0.10, mdef: 0.10 },
+        f: { crit: 9, critDmg: 16, pen: 12, cast: 9 },
+        rider: {
+          status: "armorbreak",
+          selfBuff: false,
+          chance: 0.32,
+          dur: 8,
+          bonusDmgMult: 1.08,
+          descTh: "ปลดปล่อยคลื่นสัจธรรมประจำวิถีดาราคล้อย"
+        },
+        descTh: "3 ชิ้น: สำแดงเดชมหาวิถีดาราคล้อยเต็มรูปแบบ"
+      }
+    });
+  }
+
+  // 1b. Register Subpath Profiles, Innate Subpath Arts & Stage-1 Core Mantra for Path #59
+  if (JD.MARTIAL) {
+    JD.MARTIAL.subProfiles = JD.MARTIAL.subProfiles || {};
+    JD.MARTIAL.innateTechniques = JD.MARTIAL.innateTechniques || [];
+    for (const sp of path59.subPaths) {
+      const structuredStats = {
+        p: { atk: 0.14, matk: 0.14, def: 0.10, mdef: 0.10, hp: 0.12, eva: 0.05 },
+        f: { crit: 6, pen: 8, acc: 8, critDmg: 12, cast: 7, move: 4 }
+      };
+      const structuredPrefs = {
+        aff: {
+          [sp.primarySkill]: 0.9,
+          [(sp.secondarySkills && sp.secondarySkills[0]) || "MEDITATION"]: 0.6,
+          [sp.element]: 0.7
+        },
+        p: { "intellect.comprehension": 0.65, "personality.composure": 0.55 }
+      };
+      if (JD.MARTIAL.subStats) JD.MARTIAL.subStats[sp.id] = structuredStats;
+      if (JD.MARTIAL.subPreferences) JD.MARTIAL.subPreferences[sp.id] = structuredPrefs;
+      JD.MARTIAL.subProfiles[sp.id] = [structuredStats, structuredPrefs, "steady", sp.weaponTypes.slice(), sp.armorTypes.slice()];
+
+      const innateId = "INNATE_V3163_" + sp.id;
+      const innateObj = {
+        id: innateId,
+        nameTh: "วิชาต้นกำเนิดสายย่อย · " + sp.nameTh,
+        path: "FALLEN_STAR_DEFIANCE",
+        sub: sp.id,
+        reqPath: "FALLEN_STAR_DEFIANCE",
+        reqSubpath: sp.id,
+        bonusWeapon: sp.weaponTypes.slice(),
+        bonusElement: [sp.element],
+        cat: "INNATE_GRAND_DAO",
+        role: "INNATE",
+        innateSubpath: sp.id,
+        isInnate: true,
+        innateOnly: true,
+        noManual: true,
+        noCrystal: true,
+        year10Locked: true,
+        tier: 4,
+        reqTier: 1,
+        grade: "Exceptional",
+        power: 245,
+        element: sp.element,
+        elementalRole: "ELEMENTAL",
+        elementProfile: sp.elementProfile,
+        weaponTypes: sp.weaponTypes.slice(),
+        armorTypes: sp.armorTypes.slice(),
+        obtainSources: ["SUBPATH_INNATE:" + sp.id, "PAGODA_TRIAL:FALLEN_STAR_DEFIANCE"],
+        sourceInfoTh: "วิชาต้นกำเนิดประจำสายย่อย「" + sp.nameTh + "」ตื่นรู้อัตโนมัติเมื่อเลือกสายย่อย",
+        descTh: "วิชาต้นกำเนิดเฉพาะสายย่อย「" + sp.nameTh + "」ทำงานผ่านทริกเกอร์「" + sp.customTrigger + "」และสำแดงผล「" + sp.customAction + "」",
+        stages: [
+          { stage: 1, id: innateId + "_S1", nameTh: "ขั้นที่ 1 • เปิดมรรคา" + sp.nameTh, reqMastery: 0, minMastery: 0, reqCultStage: 1, unlockMoveId: innateId + "_M1", passiveBonus: { p: { atk: 0.05, matk: 0.05 }, pp: { crit: 4, pen: 6 } } },
+          { stage: 2, id: innateId + "_S2", nameTh: "ขั้นที่ 2 • สำแดงสัจธรรม" + sp.nameTh, reqMastery: 20, minMastery: 20, reqCultStage: 2, unlockMoveId: innateId + "_M2", passiveBonus: { p: { atk: 0.08, matk: 0.08 }, pp: { crit: 6, pen: 10 } } }
+        ],
+        moveDefs: [
+          {
+            id: innateId + "_M1", parentId: innateId, stageReq: 1, reqMastery: 0,
+            nameTh: "กระบวนท่าที่ 1 • ประทับตรา" + sp.nameTh, arch: "strike", type: "m",
+            M: 1.50, mult: 1.50, hits: 1, cd: 8, wind: 2, costPct: 4.0, qiCost: 16,
+            pen: 18, penAdd: 18, targetSelector: "SINGLE_ENEMY",
+            grantBuff: sp.signatureBuff, rider: sp.signatureDebuff,
+            aiRole: "opener"
+          },
+          {
+            id: innateId + "_M2", parentId: innateId, stageReq: 2, reqMastery: 20, reqCultStage: 2,
+            nameTh: "กระบวนท่าที่ 2 • เผด็จศึก" + sp.nameTh, arch: "burst", type: "m",
+            M: 2.04, mult: 2.04, hits: 2, cd: 14, wind: 3, costPct: 6.2, qiCost: 26,
+            pen: 28, penAdd: 28, critAdd: 12, targetSelector: "SINGLE_ENEMY",
+            grantBuff: sp.signatureBuff, rider: sp.signatureDebuff,
+            aiRole: "finisher"
+          }
+        ],
+        v200: true
+      };
+      innateObj.moves = innateObj.moveDefs.map(m => m.nameTh);
+      if (!JD.MARTIAL.innateTechniques.some(x => x && x.id === innateId)) JD.MARTIAL.innateTechniques.push(innateObj);
+      if (JD.TECH && Array.isArray(JD.TECH.techniques) && !JD.TECH.techniques.some(x => x && x.id === innateId)) {
+        JD.TECH.techniques.push(innateObj);
+      }
+    }
+  }
+
+  if (JD.TECH && Array.isArray(JD.TECH.techniques)) {
+    const fseMantraId = "MANTRA_V3163_FALLEN_STAR_DEFIANCE_01";
+    if (!JD.TECH.techniques.some(x => x && x.id === fseMantraId)) {
+      JD.TECH.techniques.push({
+        id: fseMantraId,
+        nameTh: "มหาคัมภีร์เดินปราณ · รากฐานดาราคล้อย",
+        path: "FALLEN_STAR_DEFIANCE",
+        sub: "FALLEN_STAR_PRESSURE",
+        reqPath: "FALLEN_STAR_DEFIANCE",
+        bonusSubpath: "FALLEN_STAR_PRESSURE",
+        cat: "QI_MANTRA",
+        role: "MANTRA",
+        combatArch: "passive",
+        tier: 2,
+        reqTier: 1,
+        reqStage: 1,
+        power: 134,
+        year10Locked: true,
+        element: "ASTRAL",
+        elementalRole: "ELEMENTAL",
+        elementProfile: path59.elementProfile,
+        cultSpeedMult: 1.24,
+        qiMaxMult: 1.20,
+        breakthroughBonus: 0.06,
+        passive: { p: { atk: 0.06, matk: 0.08, def: 0.06, mdef: 0.08 }, f: { crit: 4, pen: 6, acc: 6 } },
+        stats: { atk: 8, matk: 11, def: 8, mdef: 11, hp: 48, crit: 4, pen: 6 },
+        moves: [],
+        obtainSources: ["SECT_LIBRARY", "PAGODA_TRIAL:FALLEN_STAR_DEFIANCE"],
+        sourceInfoTh: "หอคัมภีร์สำนัก · เจดีย์มหาวิถีชั้นที่ 59 (หลังศึกปีที่ 10)",
+        descTh: "คัมภีร์เดินปราณแกนหลักประจำวิถี「วิถีดาราคล้อยทวนชะตา」ขยายตันเถียนและเร่งการสะสมเกจเจตจำนงดาราคล้อย",
+        v200: true
+      });
+    }
   }
 
   // 2. Register 12 Signature Martial Techs (2 per Subpath) into JD.TECH.techniques
@@ -53671,6 +53828,56 @@ JD.ITEMS.items.forEach(it => {
     ];
     for (const rel of fseRelics) {
       if (!JD.ITEMS.items.some(x => x && x.id === rel.id)) JD.ITEMS.items.push(rel);
+    }
+    const path59ManualAndCrystal = [
+      {
+        id: "MANUAL_PATH_FALLEN_STAR_DEFIANCE",
+        nameTh: "มหาคัมภีร์ต้นกำเนิด · " + path59.nameTh,
+        icon: "📕",
+        tier: 4,
+        out: "CONSUMABLE",
+        cat: "PATH_MANUAL",
+        kind: "PATH_MANUAL",
+        targetPath: "FALLEN_STAR_DEFIANCE",
+        path: "FALLEN_STAR_DEFIANCE",
+        element: "ASTRAL",
+        elementProfile: { mode: "INTRINSIC_SINGLE", primary: "ASTRAL", weights: { ASTRAL: 1 } },
+        price: 1200,
+        year10Locked: true,
+        effects: [
+          { effectId: "EFX_UNLOCK_SECT_PATH_MANUAL", params: { pathIndex: 59, comprehensionBonus: 25, targetPath: "FALLEN_STAR_DEFIANCE" } }
+        ],
+        obtainSources: ["SECRET_REALM:REALM_STAR_ASH_MOUND", "PAGODA_TRIAL:FALLEN_STAR_DEFIANCE"],
+        sourceInfoTh: "แดนลับเนินเถ้าดารา · มหาเจดีย์เก้าเต๋าชั้นที่ 59 (หลังศึกปีที่ 10)",
+        descTh: "มหาคัมภีร์รากฐานฉบับสมบูรณ์ของ「" + path59.nameTh + "」เมื่อบริจาคเข้าหอคัมภีร์วิถีสำนัก จะปลดล็อกให้ศิษย์และปุถุชนในสำนักศึกษาวิถีนี้ได้เป็นการถาวร",
+        v200: true
+      },
+      {
+        id: "CRYSTAL_PATH_FALLEN_STAR_DEFIANCE",
+        nameTh: "ผลึกมรรคาสำเร็จรูป · " + path59.nameTh,
+        icon: "💎",
+        tier: 3,
+        out: "CONSUMABLE",
+        cat: "PATH_CRYSTAL",
+        kind: "PATH_CRYSTAL",
+        targetPath: "FALLEN_STAR_DEFIANCE",
+        path: "FALLEN_STAR_DEFIANCE",
+        element: "ASTRAL",
+        elementProfile: { mode: "INTRINSIC_SINGLE", primary: "ASTRAL", weights: { ASTRAL: 1 } },
+        price: 680,
+        singleUse: true,
+        year10Locked: true,
+        effects: [
+          { effectId: "EFX_BESTOW_PATH_CRYSTAL", params: { pathIndex: 59, instantFoundation: 100, targetPath: "FALLEN_STAR_DEFIANCE" } }
+        ],
+        obtainSources: ["SECRET_REALM:REALM_STAR_ASH_MOUND", "PAGODA_TRIAL:FALLEN_STAR_DEFIANCE"],
+        sourceInfoTh: "แดนลับเนินเถ้าดารา · มหาเจดีย์เก้าเต๋าชั้นที่ 59 (หลังศึกปีที่ 10)",
+        descTh: "ผลึกปราณบรรจุเศษเสี้ยวสัจธรรมของ「" + path59.nameTh + "」(ใช้ครั้งเดียวแล้วสลาย) มอบให้ศิษย์หรือปุถุชนเพียง 1 คนเพื่อเปิดชีพจรเข้าสู่วิถีนี้ได้ทันทีแม้หอคัมภีร์สำนักจะยังไม่มีคัมภีร์วิถีนี้",
+        v200: true
+      }
+    ];
+    for (const pmc of path59ManualAndCrystal) {
+      if (!JD.ITEMS.items.some(x => x && x.id === pmc.id)) JD.ITEMS.items.push(pmc);
     }
   }
 

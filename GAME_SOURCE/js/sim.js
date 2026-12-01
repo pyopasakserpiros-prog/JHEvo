@@ -7,6 +7,7 @@
   const SIM = {
     VERSION: '1.10.11',
     PATCH_VERSION: '3.9.6',
+    DISPLAY_VERSION: '3.17.0',
     SUPPORTED_PATCHES: ['3.9.5', '3.9.4', '3.9.3', '3.9.2', '3.9.1', '3.9.0', '3.0.0', '3.1.0', '3.1.1', '3.2.0', '3.3.0', '3.4.0', '3.5.0a', '3.5.0b', '3.5.0c', '3.5.0', '3.6.0a', '3.6.0b', '3.6.0c', '3.7.0', '3.7.0a', '3.7.0b', '3.7.0c', '3.8.0', '3.8.1', '3.8.2', '3.8.3', '3.8.4', '3.8.5', '3.6.0', '4.0.0', '4.1.0', '5.0.0', '5.1.0', '5.2.0', '5.3.0', '5.4.0', '5.5.0', '5.6.0', '5.7.0', '5.8.0', '2.0.0', '2.1.0', '2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.6.0'],
     SAVE_SCHEMA_VERSION: '3.9.6-deep-gameplay-integration',
     DAY_FACTOR: 1.5,
@@ -297,15 +298,22 @@
   SIM.candidates = (seed, archKey) => {
     archKey = archKey || 'sword';
     const W = { day: 360, _founding: true };
+    const hadNowDay = Object.prototype.hasOwnProperty.call(HC, 'nowDay');
+    const prevNowDay = HC.nowDay;
     const out = [];
-    for (let i = 0; i < SIM.CANDIDATE_COUNT; i++) {
-      const { r, o } = SIM.masterOpts(seed, i, archKey);
-      const npc = SIM.buildNpc(W, r, o);
-      HC.nowDay = W.day;
-      const st = SECT.styleOf(npc);
-      out.push({ idx: i, npc, name: HC.fullName(npc), identity: HC.identity(npc), style: st, path: npc.cult.path + '/' + npc.cult.sub, age: HC.ageText(npc) });
+    try {
+      for (let i = 0; i < SIM.CANDIDATE_COUNT; i++) {
+        const { r, o } = SIM.masterOpts(seed, i, archKey);
+        const npc = SIM.buildNpc(W, r, o);
+        HC.nowDay = W.day;
+        const st = SECT.styleOf(npc);
+        out.push({ idx: i, npc, name: HC.fullName(npc), identity: HC.identity(npc), style: st, path: npc.cult.path + '/' + npc.cult.sub, age: HC.ageText(npc) });
+      }
+      return out;
+    } finally {
+      if (hadNowDay) HC.nowDay = prevNowDay;
+      else delete HC.nowDay;
     }
-    return out;
   };
 
   /* ---------- สร้างโลก ---------- */
@@ -318,6 +326,7 @@
     if (g.STATS) g.STATS.now = W.t;
     if (g.SECT && g.SECT.PEAKS) g.SECT.PEAKS._activeWorld = W;
     const cal = SIM.calendar(W.t); W.day = cal.day; W.season = cal.season; HC.nowDay = W.day; HC.nowSeason = W.season;
+    W._lastDailyUpdateDay = W.day; W._lastWildTickT = W.t - 1;
     W.map = MAP.create(W.seed);
     W.market = ECO.newMarket(rng);
     W.log = (type, text, ids, meta) => SIM.log(W, type, text, ids, meta);
@@ -858,6 +867,13 @@
     if (i >= 0) W.npcs.splice(i, 1);
     if (W.byId && W.byId[n.id] === n) delete W.byId[n.id];
     if (!W.gone.includes(n.id)) W.gone.push(n.id);
+    if (n.id === W.sect.masterId) {
+      W.sect.masterId = null;
+      if (W.npcs.some(x => x && !x.dead && !x.exiled)) {
+        if (g.SECT && g.SECT.resolvePlayerSuccessionCrisis) g.SECT.resolvePlayerSuccessionCrisis(W, 'เจ้าสำนักเดิมออกจากสำนัก');
+        else if (g.SECT && g.SECT.succession) g.SECT.succession(W, 'เจ้าสำนักเดิมออกจากสำนัก');
+      }
+    }
     if (n.id === W.sect.deputyId) W.sect.deputyId = null;
     if (W.sect && W.sect.successorId === n.id) W.sect.successorId = null;
     if (g.COG && g.COG.syncOfficeAuthority) g.COG.syncOfficeAuthority(W);
@@ -953,12 +969,11 @@
       }
       if (g.EXPED && g.EXPED.LIVING_POLITIES && g.EXPED.LIVING_POLITIES.tickMonthly) {
         g.EXPED.LIVING_POLITIES.tickMonthly(W);
+      }
       if (typeof CULT !== 'undefined' && CULT.LEGENDARY_DAO && CULT.LEGENDARY_DAO.tickMonthlyDiscoveryAndRipples) CULT.LEGENDARY_DAO.tickMonthlyDiscoveryAndRipples(W);
       if (g.EXPED && g.EXPED.POLITICAL_LIVES) { g.EXPED.POLITICAL_LIVES.tickDaily(W); g.EXPED.POLITICAL_LIVES.tickMonthly(W); }
       if (g.EXPED && g.EXPED.LIVING_INSTITUTIONS && g.EXPED.LIVING_INSTITUTIONS.tickDaily) { g.EXPED.LIVING_INSTITUTIONS.tickDaily(W); }
       if (g.EXPED && g.EXPED.WITNESSES_AND_SHARDS && g.EXPED.WITNESSES_AND_SHARDS.tickDaily) { g.EXPED.WITNESSES_AND_SHARDS.tickDaily(W); }
-      }
-      if (g.EXPED && g.EXPED.BLACK_LEDGER && g.EXPED.BLACK_LEDGER.tickDaily) g.EXPED.BLACK_LEDGER.tickDaily(W);
     }
     if (_simHr % 72 === 0 && ECO && ECO.maintainUpkeepGear) {
       for (const n of W.npcs) {
@@ -1311,6 +1326,9 @@
       t: W.t,
       workSteps: W.workSteps || 0,
       timePhase: W.timePhase || 0,
+      _lastWildTickT: W._lastWildTickT,
+      _lastHourlyUpdateT: W._lastHourlyUpdateT,
+      _lastDailyUpdateDay: W._lastDailyUpdateDay,
       speed: W.speed,
       rng: W.rng.getState(),
       seqN: W.seqN,
@@ -1336,11 +1354,11 @@
       map: { mapW: M.W, mapH: M.H, extra: M.extraSt || [], buildings: M.buildings.map(b => ({ id: b.id, level: b.level, hp: b.hp, building: b.building || null })) }
     };
     const transientSet = SIM.TRANSIENT_CACHE_KEYS;
-    const PERSISTED_UNDERSCORE_KEYS = new Set(['_ver', '_stSig', '_btBonusPct', '_dantianBonusPct', '_saveExtras', '_divineStrain', '_studyHrsAcc', '_gatherHrsAcc', '_gravityFieldCdUntil', '_duetCdUntil', '_ccImmuneUntil', '_itemEfxCds', '_beastFusedUntil', '_lastGearSwapAt', '_lastExchangeDay', '_lastCaravanDay', '_lastTemperDay', '_stockSeq', '_officeOrderSeq', '_activeStance', '_combatStance', '_kwAdaptiveStacks', '_kwAdaptiveElem', '_kwAdaptiveUntil', '_absorbReleaseStored', '_statusTransferCd', '_tempoStealCd', '_lastHarvestedDay', '_lastSeasonalHarvestPeriod', '_fromRuneSocket', '_fromTierRoll', '_modVer', '_origFigureId', '_recruitedFromSectTh', '_renegadeTitleTh', '_phoenixClauseReady', '_phoenixClauseUsed', '_phoenixRebirthUsed', '_signalJamActiveUntil', '_emergencyBeaconActiveUntil', '_veinAnchoredUntil', '_beastSpiritPossessedUntil', '_possessedPetSnapshot', '_initChronicleDone', '_raidEndProcessed', '_hasCatalysts', '_marksmanFocus', '_lastBreathUsedFightId', '_temporalRewindCdUntil', '_aegisInterceptCdUntil', '_elemAuras', '_poiseGauge', '_ccDrStacks', '_ccDrUntil', '_shadowClones', '_boneArmorHp', '_supHealIcd', '_cheatDeathSavesCount', '_cheatDeathFightId', '_salvaged', '_lastStepTick', '_lastSupportBlessAt', '_lastUrgentBnAt', '_lastAegisInterceptTick', '_lastDodgeOrParryAt', '_lastTacLogAt', '_roundStartFired', '_lastTabooCostTick', '_lastAttackElement', '_unitFirstStrikeDone', '_closedOnBy', '_gapClosedOn', '_traitCds', '_lastSovCutInTick', '_cocoonUsedInFight', '_cocoonStasisUntil', '_lastChronoRewindTick', '_pendingChronoEcho', '_tcmbFlow', '_woundLedgerPool', '_chronoBookmarks', '_castCounter', '_basePreTranscendent', '_lastSpiritBeastCrucibleGain', '_necroFallen', '_necroSynced', '_necroSnap', '_necroHauntAt']);
+    const PERSISTED_UNDERSCORE_KEYS = new Set(['_ver', '_stSig', '_btBonusPct', '_dantianBonusPct', '_saveExtras', '_divineStrain', '_studyHrsAcc', '_gatherHrsAcc', '_gravityFieldCdUntil', '_duetCdUntil', '_ccImmuneUntil', '_itemEfxCds', '_beastFusedUntil', '_lastGearSwapAt', '_lastExchangeDay', '_lastCaravanDay', '_lastTemperDay', '_stockSeq', '_officeOrderSeq', '_activeStance', '_combatStance', '_kwAdaptiveStacks', '_kwAdaptiveElem', '_kwAdaptiveUntil', '_absorbReleaseStored', '_statusTransferCd', '_tempoStealCd', '_lastHarvestedDay', '_lastSeasonalHarvestPeriod', '_fromRuneSocket', '_fromTierRoll', '_modVer', '_origFigureId', '_recruitedFromSectTh', '_renegadeTitleTh', '_phoenixClauseReady', '_phoenixClauseUsed', '_phoenixRebirthUsed', '_signalJamActiveUntil', '_emergencyBeaconActiveUntil', '_veinAnchoredUntil', '_beastSpiritPossessedUntil', '_possessedPetSnapshot', '_initChronicleDone', '_raidEndProcessed', '_hasCatalysts', '_marksmanFocus', '_lastBreathUsedFightId', '_temporalRewindCdUntil', '_aegisInterceptCdUntil', '_elemAuras', '_poiseGauge', '_ccDrStacks', '_ccDrUntil', '_shadowClones', '_boneArmorHp', '_supHealIcd', '_cheatDeathSavesCount', '_cheatDeathFightId', '_salvaged', '_lastStepTick', '_lastSupportBlessAt', '_lastUrgentBnAt', '_lastAegisInterceptTick', '_lastDodgeOrParryAt', '_lastTacLogAt', '_roundStartFired', '_lastTabooCostTick', '_lastAttackElement', '_unitFirstStrikeDone', '_closedOnBy', '_gapClosedOn', '_traitCds', '_lastSovCutInTick', '_cocoonUsedInFight', '_cocoonStasisUntil', '_lastChronoRewindTick', '_pendingChronoEcho', '_tcmbFlow', '_woundLedgerPool', '_chronoBookmarks', '_castCounter', '_basePreTranscendent', '_lastSpiritBeastCrucibleGain', '_necroFallen', '_necroSynced', '_necroSnap', '_necroHauntAt', '_lastWildTickT', '_lastHourlyUpdateT', '_lastDailyUpdateDay']);
     return JSON.stringify(snap, (k, v) => (transientSet.has(k) || (k[0] === '_' && !PERSISTED_UNDERSCORE_KEYS.has(k))) ? undefined : v);
   };
   SIM.deserialize = str => {
-    const s = JSON.parse(str);
+    const s = typeof str === 'string' ? JSON.parse(str) : str;
     const object = v => v != null && typeof v === 'object' && !Array.isArray(v);
     const invalid = field => { throw new Error('ข้อมูลเซฟไม่ถูกต้อง: ' + field); };
     if (!object(s)) invalid('save');
@@ -1443,15 +1461,18 @@
     });
     if (s.npcs.length > 0 && s.sect.masterId != null) {
       const inGrave = Array.isArray(s.graveyard) && s.graveyard.some(g2 => (typeof g2 === 'string' ? g2 === s.sect.masterId : g2 && g2.id === s.sect.masterId));
-      if (typeof s.sect.masterId !== 'string' || (!npcIds.has(s.sect.masterId) && !inGrave)) invalid('sect.masterId');
+      const inGone = Array.isArray(s.gone) && s.gone.some(g2 => (typeof g2 === 'string' ? g2 === s.sect.masterId : g2 && g2.id === s.sect.masterId));
+      if (typeof s.sect.masterId !== 'string' || (!npcIds.has(s.sect.masterId) && !inGrave && !inGone)) invalid('sect.masterId');
     }
     const hadDay = Object.prototype.hasOwnProperty.call(HC, 'nowDay'), dayBefore = HC.nowDay;
     const hadSeason = Object.prototype.hasOwnProperty.call(HC, 'nowSeason'), seasonBefore = HC.nowSeason;
     const stats = g.STATS, hadStatsTime = stats && Object.prototype.hasOwnProperty.call(stats, 'now'), statsTimeBefore = stats && stats.now;
     const prevBoundWorld = ECO ? ECO._boundWorld : null;
+    const hadPeaksWorld = !!(g.SECT && g.SECT.PEAKS && Object.prototype.hasOwnProperty.call(g.SECT.PEAKS, '_activeWorld'));
+    const prevPeaksWorld = g.SECT && g.SECT.PEAKS ? g.SECT.PEAKS._activeWorld : undefined;
     try {
       const W = SIM.create(s.seed, { masterIdx: 0 });
-      W.rng.setState(s.rng); W.t = s.t; if (g.STATS) g.STATS.now = W.t; W.day = Math.floor(W.t / 1440); W.season = SIM.calendar(W.t).season; HC.nowDay = W.day; HC.nowSeason = W.season; W.speed = s.speed == null ? 1 : s.speed; W.seqN = s.seqN; W.logSeq = s.logSeq; W.deaths = s.deaths; W.avgSat = s.avgSat; W.avgMood = s.avgMood; W.weather = s.weather; W.market = s.market; W.sect = s.sect; if (W.sect && !Array.isArray(W.sect.trackedNpcIds)) W.sect.trackedNpcIds = []; W.world = s.world;
+      W.rng.setState(s.rng); W.t = s.t; W.workSteps = Number.isFinite(s.workSteps) ? s.workSteps : 0; W.timePhase = Number.isFinite(s.timePhase) ? s.timePhase : 0; if (Number.isFinite(s._lastWildTickT)) W._lastWildTickT = s._lastWildTickT; if (Number.isFinite(s._lastHourlyUpdateT)) W._lastHourlyUpdateT = s._lastHourlyUpdateT; if (Number.isFinite(s._lastDailyUpdateDay)) W._lastDailyUpdateDay = s._lastDailyUpdateDay; if (g.STATS) g.STATS.now = W.t; W.day = Math.floor(W.t / 1440); W.season = SIM.calendar(W.t).season; HC.nowDay = W.day; HC.nowSeason = W.season; W.speed = s.speed == null ? 1 : s.speed; W.seqN = s.seqN; W.logSeq = s.logSeq; W.deaths = s.deaths; W.avgSat = s.avgSat; W.avgMood = s.avgMood; W.weather = s.weather; W.market = s.market; W.sect = s.sect; if (W.sect && !Array.isArray(W.sect.trackedNpcIds)) W.sect.trackedNpcIds = []; W.world = s.world;
       if (!Array.isArray(W.world.chronicles)) W.world.chronicles = Array.isArray(W.chronicle) ? W.chronicle : [];
       W.chronicle = W.world.chronicles; W.threat = s.threat; if (s.explore) W.explore = s.explore; W.graveyard = s.graveyard; W.gone = s.gone; W.logs = s.logs; W.duelQueue = s.duelQueue || []; W.fights = s.fights || []; W.foes = s.foes || []; W.foeSeq = s.foeSeq; W.fightSeq = s.fightSeq;
       W.foeById = {}; W.foes.forEach(u => W.foeById[u.id] = u);
@@ -1543,6 +1564,19 @@
       if (W.sect && Array.isArray(W.sect.beasts) && g.CULT && g.CULT.ensureMenagerie) g.CULT.ensureMenagerie(W);
       W.npcs.forEach(n => { if (g.ELEM) g.ELEM.ensureNpcElementalState(n); if ((Array.isArray(n.pets) || n.pet) && g.CULT && g.CULT.ensurePets) g.CULT.ensurePets(n); if (g.CULT && g.CULT.HIGHER_REALMS_PANTHEON && g.CULT.HIGHER_REALMS_PANTHEON.healPact) g.CULT.HIGHER_REALMS_PANTHEON.healPact(n); if (HC.touch) HC.touch(n); });
       if (ECO && ECO.ensureUniqueGearUids) ECO.ensureUniqueGearUids(W);
+      if (W.sect && Array.isArray(W.sect.activeTribulations)) {
+        W.sect.activeTribulations = W.sect.activeTribulations.map(entry => {
+          if (!entry || !entry.npcId) return null;
+          const npc = W.byId[entry.npcId];
+          if (!npc || npc.dead || npc.exiled) return null;
+          if (npc.tribulationState) {
+            Object.assign(npc.tribulationState, entry);
+            return npc.tribulationState;
+          }
+          npc.tribulationState = entry;
+          return entry;
+        }).filter(Boolean);
+      }
       if (g.SECT && g.SECT.ensureCompanionsAndBloodlines) g.SECT.ensureCompanionsAndBloodlines(W);
       if (g.SECT && g.SECT.FENG_SHUI && !W.sect.fengShui) g.SECT.FENG_SHUI.ensure(W);
       if (g.SECT && g.SECT.CARAVAN_AUCTION && (!W.world.marketIndex || !W.world.auctionHouse)) g.SECT.CARAVAN_AUCTION.ensure(W);
@@ -1585,6 +1619,11 @@
     } catch (error) {
       if (ECO && ECO.resetDynamicItems) ECO.resetDynamicItems(prevBoundWorld || (g.G && g.G.W) || undefined);
       if (hadDay) HC.nowDay = dayBefore; else delete HC.nowDay;
+      if (hadSeason) HC.nowSeason = seasonBefore; else delete HC.nowSeason;
+      if (g.SECT && g.SECT.PEAKS) {
+        if (hadPeaksWorld) g.SECT.PEAKS._activeWorld = prevPeaksWorld;
+        else delete g.SECT.PEAKS._activeWorld;
+      }
       if (stats) { if (hadStatsTime) stats.now = statsTimeBefore; else delete stats.now; }
       throw error;
     }
@@ -2035,15 +2074,15 @@
 
   const _origSimDeserializeEp = SIM.deserialize;
   SIM.deserialize = str => {
-    const rawSnap = JSON.parse(str);
-    const isLegacy240Map = !rawSnap.map || !rawSnap.map.mapW || rawSnap.map.mapW < 360;
-    const W = _origSimDeserializeEp(str);
+    const rawSnap = typeof str === 'string' ? JSON.parse(str) : str;
+    const isLegacy240Map = !(rawSnap && typeof rawSnap === 'object' && !Array.isArray(rawSnap) && rawSnap.map && rawSnap.map.mapW && rawSnap.map.mapW >= 360);
+    const W = _origSimDeserializeEp(rawSnap);
     if (W) {
       W.workSteps = Number.isSafeInteger(rawSnap.workSteps) && rawSnap.workSteps >= 0 ? rawSnap.workSteps : Math.round((W.t || 0) * (SIM.DAY_FACTOR || 1.5));
       W.timePhase = Number.isInteger(rawSnap.timePhase) && rawSnap.timePhase >= 0 && rawSnap.timePhase < 3 ? rawSnap.timePhase : 0;
-      W._lastDailyUpdateDay = W.day;
-      W._lastWildTickT = W.t;
-      if (W.t % 60 === 0 && (W.timePhase || 0) > 0) W._lastHourlyUpdateT = W.t;
+      if (!Number.isFinite(rawSnap._lastDailyUpdateDay)) W._lastDailyUpdateDay = W.day;
+      if (!Number.isFinite(rawSnap._lastWildTickT)) W._lastWildTickT = W.t;
+      if (!Number.isFinite(rawSnap._lastHourlyUpdateT) && W.t % 60 === 0 && (W.timePhase || 0) > 0) W._lastHourlyUpdateT = W.t;
       if (isLegacy240Map && W.map) {
         const dx = 62, dy = 42;
         const shiftEntity = u => {

@@ -950,6 +950,13 @@
         CULT.TRIBULATION.tick(W, n);
       }
     },
+    cleanup(n, W) {
+      n.sealedBt = false;
+      n.lastTribulationOutcome = null;
+      if (CULT.TRIBULATION && n.tribulationState) {
+        CULT.TRIBULATION.cleanup(W, n);
+      }
+    },
     done(n, W, ctx) {
       const c = n.cult; const env = (ctx && ctx.room) ? 0 : 0.05; const pill = c.btBonus || 0; c.btBonus = 0;
       const mId = n.mentorId || n.mentor; const mObj = mId && W.byId ? W.byId[mId] : null; const guide = (mObj && !mObj.dead && !mObj.exiled && (!Array.isArray(W.npcs) || W.npcs.includes(mObj)) ? 0.05 : 0) + (n.mentorImprint ? 0.04 : 0);
@@ -1636,16 +1643,21 @@
       if (isNight(hourOf(W))) S.add('ดึก', -0.35);
       S.add('พักบ้างก็ดี', 0.12);
     },
-    where(W, n) {
+    where(W, n, opts) {
       const solo = E(n, 'temperament.sociability') < 45;
-      const opts = [];
-      const fish = AI.freeStation(W, n, 'fish', 'spirit_pond'); if (fish && (E(n, 'interests.solitude') > 48 || E(n, 'interests.herbs') > 55)) opts.push({ st: fish, mode: 'fish', w: 1 + E(n, 'interests.solitude') / 100 });
-      const rel = AI.freeStation(W, n, 'relax', 'spirit_pond'); if (rel) opts.push({ st: rel, mode: 'view', w: 0.8 + (solo ? .5 : 0) });
-      const mus = AI.freeStation(W, n, 'music', 'tea_garden'); if (mus && E(n, 'interests.arts') > 50) opts.push({ st: mus, mode: 'music', w: 0.5 + E(n, 'interests.arts') / 60 });
-      const tea = AI.freeStation(W, n, 'chat', 'tea_garden'); if (tea) opts.push({ st: tea, mode: 'tea', w: 1 + (solo ? 0 : .5) + E(n, 'interests.cuisine') / 150 });
-      const str = AI.freeStation(W, n, 'stroll', 'plaza'); if (str) opts.push({ st: str, mode: 'stroll', w: 0.6 });
-      if (!opts.length) return null;
-      return W.rng.weighted(opts, o => o.w);
+      const choices = [];
+      const fish = AI.freeStation(W, n, 'fish', 'spirit_pond'); if (fish && (E(n, 'interests.solitude') > 48 || E(n, 'interests.herbs') > 55)) choices.push({ st: fish, mode: 'fish', w: 1 + E(n, 'interests.solitude') / 100 });
+      const rel = AI.freeStation(W, n, 'relax', 'spirit_pond'); if (rel) choices.push({ st: rel, mode: 'view', w: 0.8 + (solo ? .5 : 0) });
+      const mus = AI.freeStation(W, n, 'music', 'tea_garden'); if (mus && E(n, 'interests.arts') > 50) choices.push({ st: mus, mode: 'music', w: 0.5 + E(n, 'interests.arts') / 60 });
+      const tea = AI.freeStation(W, n, 'chat', 'tea_garden'); if (tea) choices.push({ st: tea, mode: 'tea', w: 1 + (solo ? 0 : .5) + E(n, 'interests.cuisine') / 150 });
+      const str = AI.freeStation(W, n, 'stroll', 'plaza'); if (str) choices.push({ st: str, mode: 'stroll', w: 0.6 });
+      if (!choices.length) return null;
+      if (opts && opts.peek) {
+        let best = choices[0];
+        for (let i = 1; i < choices.length; i++) if (choices[i].w > best.w) best = choices[i];
+        return best;
+      }
+      return W.rng.weighted(choices, o => o.w);
     },
     dur: () => 70,
     tick(n, W, ctx) {

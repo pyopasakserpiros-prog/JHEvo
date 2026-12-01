@@ -67,7 +67,7 @@ console.log('===================================================================
     }
   }
 
-  assert.strictEqual(LL.CANON_FACTS.length, 40, 'Must define 28 canonical lore facts');
+  assert.strictEqual(LL.CANON_FACTS.length, 41, 'Must define 41 canonical lore facts');
   for (const f of LL.CANON_FACTS) {
     assert.ok(LL.EPISTEMIC_LAYERS[f.layer], `Fact ${f.id} layer ${f.layer} must be valid`);
     assert.ok(f.accounts && f.accounts.FOLK_ORAL && f.accounts.COURT_CANON && f.accounts.SECT_ORTHODOX && f.accounts.VERIFIED_CHRONICLE,

@@ -10,16 +10,16 @@ console.log('=== JS2 v3.7.0 — Legendary & Transcendent Dao Expansion Suite ===
 {
   assert.strictEqual(g.SIM.PATCH_VERSION, '3.9.6');
   assert.strictEqual(g.SIM.SAVE_SCHEMA_VERSION, '3.9.6-deep-gameplay-integration');
-  assert.strictEqual(Object.keys(g.CULT.PATHS).length, 58, 'Expected 58 total cultivation paths');
-  assert.strictEqual(g.CULT.subList.length, 358, 'Expected 358 total subpaths');
+  assert.strictEqual(Object.keys(g.CULT.PATHS).length, 59, 'Expected 59 total cultivation paths');
+  assert.strictEqual(g.CULT.subList.length, 364, 'Expected 364 total subpaths');
   assert.strictEqual(g.CULT.LEGENDARY_DAO.LEGENDARY_IDS.length, 6, 'Expected 6 Legendary paths');
-  assert.strictEqual(g.CULT.LEGENDARY_DAO.TRANSCENDENT_IDS.length, 6, 'Expected 6 Transcendent paths');
+  assert.strictEqual(g.CULT.LEGENDARY_DAO.TRANSCENDENT_IDS.length, 7, 'Expected 7 Transcendent paths');
 
   const origins = new Set();
   for (const pid of g.CULT.LEGENDARY_DAO.PATH_IDS) {
     const pObj = g.CULT.PATHS[pid];
     assert(pObj && pObj.maxStage <= 9, `Path ${pid} must stay within Lower-World stage scale`);
-    assert(pObj.subPaths && pObj.subPaths.length === 5, `Path ${pid} must have 5 subpaths`);
+    assert(pObj.subPaths && pObj.subPaths.length === (pid === 'FALLEN_STAR_DEFIANCE' ? 6 : 5), `Path ${pid} must have expected subpath count`);
     origins.add(pObj.originType);
     // Verify Living Lore canon fact exists for this path
     const fact = (g.EXPED.LIVING_LORE.CANON_FACTS || []).find(f => f.pathId === pid);

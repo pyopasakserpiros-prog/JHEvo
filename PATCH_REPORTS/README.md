@@ -1,3 +1,4 @@
+- **[RELEASE_AUDIT_BUGFIX_JS2_V3_17_0.md](RELEASE_AUDIT_BUGFIX_JS2_V3_17_0.md)** — `JS2-v3.17.0 Release Audit & Bugfix`: แก้บั๊กหลัก (runtime timing, save/load determinism, closed-loop stones, acupoint guard, blood-relatives/companion split, Path #59 parity/VFX/lore & Sanctum year10 gate), `validate_data_schema.js` 0E/0W, `lint_lore_archive.js` 0E/0W, Node.js & Syntax 190/190 PASS (21 ชุดเบราว์เซอร์รอตรวจบนเครื่องที่มี Chromium)
 - **[LIVING_LORE_JS2_V3_1_0.md](LIVING_LORE_JS2_V3_1_0.md)** — `JS2-v3.1.0 Living Lore`: 4 ชั้นความจริง, 8 ราชวงศ์ที่ล่มสลาย, 28 ข้อเท็จจริงหลายมุมมอง, 20 สายเรื่องราวที่เล่นได้จริง, เครื่องยนต์สายหลักฐานอิสระ `COG.LORE`, และหน้าต่างผู้สังเกตการณ์ (`187/187 PASS`)
 
 # สารบัญรายงานแพตช์และการตรวจสอบ (Patch Reports Index)

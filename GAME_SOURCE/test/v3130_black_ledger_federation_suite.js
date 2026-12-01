@@ -34,10 +34,10 @@ function run() {
     assert.strictEqual(ctx.HC.FINGERPRINT, '155:2f9c9dd7');
     const idxHtml = fs.readFileSync(path.join(GS, 'index.html'), 'utf8');
     assert.strictEqual((idxHtml.match(/<script\b[^>]*>/gi) || []).length, 40);
-    assert.ok(/v3\.(13|14|15)\./.test(idxHtml), 'index.html must reflect v3.13.x');
+    assert.ok(/v3\.(1[3-9]|[2-9]\d)\./.test(idxHtml), 'index.html must reflect v3.13.x');
 
     const ps = fs.readFileSync(path.join(ROOT, 'project_status_and_ai_onboarding.md'), 'utf8');
-    assert.ok(/JS2 v3\.(13|14|15)\./.test(ps), 'project_status_and_ai_onboarding.md must be updated to JS2 v3.13.x');
+    assert.ok(/JS2 v3\.(1[3-9]|[2-9]\d)\./.test(ps), 'project_status_and_ai_onboarding.md must be updated to JS2 v3.13.x');
     for (const pr of [
       'TWO_SPECS_BUGFIX_AUDIT_JS2_V3_9_9.md',
       'CHRONICLE_REPORTING_OVERHAUL_JS2_V3_10_0.md',

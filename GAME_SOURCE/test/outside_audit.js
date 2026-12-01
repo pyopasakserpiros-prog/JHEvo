@@ -17,6 +17,7 @@ test('safe gathering remains reachable through the two tiles just outside the ga
 
 test('basic herb job refuses an unsafe destination even when it is the only node', () => {
   const { W, n } = setup('audit-safe-job');
+  n.cult.stage = 1;
   R.spawnNode(W, { materialId: herb, zoneId: 'exterior_west', remaining: 1 });
   assert.strictEqual(AI.ACTS.gatherWildResource.where(W, n), null);
 });

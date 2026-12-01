@@ -456,7 +456,7 @@
     return w;
   }
 
-  const PATH_COL = { XIAN: '#5ab4d8', BODY: '#e07d5b', GOD: '#e6c055', DEMON: '#b28cd9', HEART_SOUL: '#8ec8d0', MECH_PUPPET: '#8ecae6', KARMA_SAMSARA: '#b5838d', BEAST_SOVEREIGN: '#e09f3e', SAGE_SUPPORT: '#76c893', CRAFT_CREATION: '#f4a261', ARRAY_TALISMAN: '#64c3ce', STRATEGY_GOVERNANCE: '#d4bb78', ASTRO_DIVINATION: '#74c0fc', BUDDHA_DHARMA: '#fcc419', VOID_SPACE: '#9775fa', SONIC_HARMONY: '#63e6be', VENOM_GU: '#a9e34b', PRIMORDIAL_SHIFTER: '#ff8787', CELESTIAL_WEATHER: '#4dabf7', WANDERING_DAO: '#69db7c', MERCANTILE_DAO: '#ffd43b', DRAGON_VEIN_GEOMANCY: '#d9a97c', GRAVITY_DAO: '#845ef7', CHRONO_EPOCH: '#e599f7', INK_LITERATI: '#adb5bd', SOUL_PUPPETRY: '#da77f2', PRIMORDIAL_CHAOS: '#ff6b6b', SHADOW_SAMURAI: '#e63946', NINPO_SHADOW: '#4a4e69', NINPO_ELEMENTAL: '#f77f00', DIVINE_SUMMONER: '#ffd166', DIVINE_POSSESSION: '#ff9f1c', DIVINE_CHANNELER: '#4cc9f0', VOID_HERETIC_PACT: '#7209b7', OCCULT_MAGE: '#d97706', DEVOURING_FLESH: '#9b2226', NETHER_GRAVE: '#6c757d', ANCESTRAL_RITUAL: '#e9c46a', TIDE_VOYAGER: '#0077b6', LORE_ARCHIVIST: '#8ecae6', FORTUNE_GAMBLER: '#ffb703', SPIRIT_HUSBANDRY: '#52b788', ARENA_GLORY: '#f4a261', LEG_READ_FORM_BLADE: '#38bdf8', LEG_TRIAGE_MERIDIAN: '#34d399', LEG_STORM_CALLER_TEMPEST: '#60a5fa', LEG_JADE_CARAVAN_VOYAGER: '#f59e0b', LEG_OATH_JUDGE_WARDEN: '#fbbf24', LEG_ASHEN_KILN_ALCHEMY: '#ea580c', TRANS_CONSTELLATION_RELAY: '#a78bfa', TRANS_FIELD_CLAUSE_SOVEREIGN: '#e11d48', TRANS_TEMPO_SOVEREIGN: '#06b6d4', TRANS_SEALKEEPER_FORBIDDEN_KEY: '#7c3aed', TRANS_PRIMAL_VORTEX_MIRROR: '#ec4899', TRANS_DYNASTIC_MANDATE_WEAVER: '#d97706', CORPSE_SOVEREIGN: '#8d7b68', WRAITH_GRIEVANCE: '#7b8cde', DEATHLESS_CADAVER: '#9c6644' };
+  const PATH_COL = { XIAN: '#5ab4d8', BODY: '#e07d5b', GOD: '#e6c055', DEMON: '#b28cd9', HEART_SOUL: '#8ec8d0', MECH_PUPPET: '#8ecae6', KARMA_SAMSARA: '#b5838d', BEAST_SOVEREIGN: '#e09f3e', SAGE_SUPPORT: '#76c893', CRAFT_CREATION: '#f4a261', ARRAY_TALISMAN: '#64c3ce', STRATEGY_GOVERNANCE: '#d4bb78', ASTRO_DIVINATION: '#74c0fc', BUDDHA_DHARMA: '#fcc419', VOID_SPACE: '#9775fa', SONIC_HARMONY: '#63e6be', VENOM_GU: '#a9e34b', PRIMORDIAL_SHIFTER: '#ff8787', CELESTIAL_WEATHER: '#4dabf7', WANDERING_DAO: '#69db7c', MERCANTILE_DAO: '#ffd43b', DRAGON_VEIN_GEOMANCY: '#d9a97c', GRAVITY_DAO: '#845ef7', CHRONO_EPOCH: '#e599f7', INK_LITERATI: '#adb5bd', SOUL_PUPPETRY: '#da77f2', PRIMORDIAL_CHAOS: '#ff6b6b', SHADOW_SAMURAI: '#e63946', NINPO_SHADOW: '#4a4e69', NINPO_ELEMENTAL: '#f77f00', DIVINE_SUMMONER: '#ffd166', DIVINE_POSSESSION: '#ff9f1c', DIVINE_CHANNELER: '#4cc9f0', VOID_HERETIC_PACT: '#7209b7', OCCULT_MAGE: '#d97706', DEVOURING_FLESH: '#9b2226', NETHER_GRAVE: '#6c757d', ANCESTRAL_RITUAL: '#e9c46a', TIDE_VOYAGER: '#0077b6', LORE_ARCHIVIST: '#8ecae6', FORTUNE_GAMBLER: '#ffb703', SPIRIT_HUSBANDRY: '#52b788', ARENA_GLORY: '#f4a261', LEG_READ_FORM_BLADE: '#38bdf8', LEG_TRIAGE_MERIDIAN: '#34d399', LEG_STORM_CALLER_TEMPEST: '#60a5fa', LEG_JADE_CARAVAN_VOYAGER: '#f59e0b', LEG_OATH_JUDGE_WARDEN: '#fbbf24', LEG_ASHEN_KILN_ALCHEMY: '#ea580c', TRANS_CONSTELLATION_RELAY: '#a78bfa', TRANS_FIELD_CLAUSE_SOVEREIGN: '#e11d48', TRANS_TEMPO_SOVEREIGN: '#06b6d4', TRANS_SEALKEEPER_FORBIDDEN_KEY: '#7c3aed', TRANS_PRIMAL_VORTEX_MIRROR: '#ec4899', TRANS_DYNASTIC_MANDATE_WEAVER: '#d97706', CORPSE_SOVEREIGN: '#8d7b68', WRAITH_GRIEVANCE: '#7b8cde', DEATHLESS_CADAVER: '#9c6644', FALLEN_STAR_DEFIANCE: '#fb7185' };
   // Ordinary martial casts use the real weapon family for their motion language.
   // Legendary named arts deliberately keep their authored, higher-priority motifs.
   R.WEAPON_MOTION_VFX = Object.freeze({
@@ -615,7 +615,7 @@
     DIVINE_CHANNELER:'storm_spire',VOID_HERETIC_PACT:'void_maw',OCCULT_MAGE:'seal_obelisk',DEVOURING_FLESH:'beast_avatar',
     NETHER_GRAVE:'grave_procession',ANCESTRAL_RITUAL:'grave_procession',TIDE_VOYAGER:'ocean_pillars',LORE_ARCHIVIST:'ink_landscape',
     FORTUNE_GAMBLER:'fortune_table',SPIRIT_HUSBANDRY:'jade_garden',ARENA_GLORY:'sword_constellation',LEG_READ_FORM_BLADE:'sword_constellation',LEG_TRIAGE_MERIDIAN:'jade_garden',LEG_STORM_CALLER_TEMPEST:'storm_spire',LEG_JADE_CARAVAN_VOYAGER:'fortune_table',LEG_OATH_JUDGE_WARDEN:'lotus_sanctuary',LEG_ASHEN_KILN_ALCHEMY:'seal_obelisk',TRANS_CONSTELLATION_RELAY:'star_orrery',TRANS_FIELD_CLAUSE_SOVEREIGN:'imperial_gates',TRANS_TEMPO_SOVEREIGN:'epoch_dial',TRANS_SEALKEEPER_FORBIDDEN_KEY:'void_maw',TRANS_PRIMAL_VORTEX_MIRROR:'taiji_court',TRANS_DYNASTIC_MANDATE_WEAVER:'imperial_gates',
-    CORPSE_SOVEREIGN:'grave_procession',WRAITH_GRIEVANCE:'grave_procession',DEATHLESS_CADAVER:'beast_avatar'
+    CORPSE_SOVEREIGN:'grave_procession',WRAITH_GRIEVANCE:'grave_procession',DEATHLESS_CADAVER:'beast_avatar',FALLEN_STAR_DEFIANCE:'star_orrery'
   };
   R.LEGENDARY_APEX_BUDGET = Object.freeze({ radiusMin:60,radiusMax:84,fieldMax:136,maxFull:2,maxFullLow:1,maxRecipients:8 });
   R.LEGENDARY_SCENES = Object.freeze(Object.fromEntries(Object.values(R.LEGENDARY_ART_VISUALS).filter(a=>!a.passive).map((a,i)=>{
@@ -1766,7 +1766,8 @@
     TRANS_DYNASTIC_MANDATE_WEAVER: { id: 'TRANS_DYNASTIC_MANDATE_WEAVER', nameTh: 'วิถีทอชะตาแผ่นดิน', moteShape: 'trans_dynastic_mandate_weaver_mote', apexCrownShape: 'trans_dynastic_mandate_weaver_crown', family: 'DYNASTIC_LOOM', primary: '#d97706', secondary: '#fde68a', accent: '#2563eb', maxStage: 8, grade: 'TRANSCENDENT' },
     CORPSE_SOVEREIGN:     { id: 'CORPSE_SOVEREIGN',     nameTh: 'วิถีจอมคุมศพ',            moteShape: 'copper_bell_talisman',   apexCrownShape: 'copper_bell_coffin_procession', family: 'ABYSS_DEMON', primary: '#8d7b68', secondary: '#d4a373', accent: '#e9c46a', maxStage: 8 },
     WRAITH_GRIEVANCE:     { id: 'WRAITH_GRIEVANCE',     nameTh: 'วิถีวิญญาณแค้น',          moteShape: 'wailing_wisp_tear',      apexCrownShape: 'grievance_ledger_wailing_ring', family: 'ABYSS_DEMON', primary: '#7b8cde', secondary: '#c8d1ff', accent: '#e63946', maxStage: 8 },
-    DEATHLESS_CADAVER:    { id: 'DEATHLESS_CADAVER',    nameTh: 'วิถีกายไร้ชีพ',           moteShape: 'cracked_rib_ember',      apexCrownShape: 'stilled_heart_bone_lotus',      family: 'ABYSS_DEMON', primary: '#9c6644', secondary: '#e6ccb2', accent: '#7f5539', maxStage: 8 }
+    DEATHLESS_CADAVER:    { id: 'DEATHLESS_CADAVER',    nameTh: 'วิถีกายไร้ชีพ',           moteShape: 'cracked_rib_ember',      apexCrownShape: 'stilled_heart_bone_lotus',      family: 'ABYSS_DEMON', primary: '#9c6644', secondary: '#e6ccb2', accent: '#7f5539', maxStage: 8 },
+    FALLEN_STAR_DEFIANCE: { id: 'FALLEN_STAR_DEFIANCE', nameTh: 'วิถีดาราคล้อยทวนชะตา',    moteShape: 'fallen_star_defiance_mote', apexCrownShape: 'fallen_star_defiance_crown', family: 'STAR_CONSTELLATION', primary: '#fb7185', secondary: '#fde68a', accent: '#c084fc', maxStage: 9, grade: 'TRANSCENDENT' }
   });
 
   R.resolvePathVisualSignature = pKey => {
@@ -3114,6 +3115,23 @@
       const coreScale=full?(.38+frame.reveal*.18):.48;
       ctx.save();ctx.scale(coreScale,coreScale);
       this.drawLegacyLegendaryArtVfx(ctx,fx,frame.phase,reduced);ctx.restore();
+      if (art && art.path === 'FALLEN_STAR_DEFIANCE') {
+        const vIdx = Math.max(1, scene.variant || 1);
+        const rays = 3 + (vIdx % 12);
+        const rSig = frame.radius * (0.58 + (vIdx % 6) * 0.05);
+        ctx.save();
+        ctx.strokeStyle = vIdx % 2 === 0 ? (ink.accent || '#fde68a') : (ink.primary || '#fb7185');
+        ctx.lineWidth = low ? 1 : 1.4;
+        ctx.globalAlpha *= 0.65;
+        ctx.beginPath();
+        for (let i = 0; i < rays; i++) {
+          const a = i * Math.PI * 2 / rays + vIdx * 0.13 + (reduced ? 0 : frame.phase * 0.35);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * rSig, Math.sin(a) * rSig * 0.55);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       if(full&&!low&&frame.phase>.3&&frame.phase<.85){
         ctx.strokeStyle=ink.accent||'#fff4ce';ctx.lineWidth=1.2;ctx.globalAlpha*=.55;
         const count=5+scene.variant%4;
@@ -4162,17 +4180,20 @@
         }
         ctx.restore();
       }
-      // วาดคลื่นน้ำและเงาปลาใน「ธารน้ำปราณทักษิณ」(y = 165..176) เมื่อกล้องส่องลงมาด้านใต้
+      // วาดคลื่นน้ำและเงาปลาใน「ธารน้ำปราณทักษิณ」(y = 267) เมื่อกล้องส่องลงมาด้านใต้
       const hh = this.vh / 2 / this.cam.z;
       if (this.cam.y + hh >= 248 * TS && this.effectiveQuality !== 'low') {
+        const spanW = Math.max(216, (MAP.W || 360) - 24);
+        const fishSpanW = Math.max(160, (MAP.W || 360) - 48);
+        const causticsSpanW = Math.max(180, (MAP.W || 360) - 40);
         ctx.save();
         ctx.strokeStyle = 'rgba(230,252,255,.34)';
         ctx.lineWidth = 0.9;
         for (let i = 0; i < 28; i++) {
-          const rx = ((i * 83 + t * 9) % (216 * TS)) + 12 * TS;
+          const rx = ((i * 83 + t * 9) % (spanW * TS)) + 12 * TS;
           const tx = Math.floor(rx / TS);
           if ((tx >= 92 && tx <= 94) || (tx >= 178 && tx <= 182) || (tx >= 264 && tx <= 266)) continue;
-          const cy = (MAP.riverCenterY ? MAP.riverCenterY(tx) : 170) * TS + ((i % 5) - 2) * 7;
+          const cy = (MAP.riverCenterY ? MAP.riverCenterY(tx) : 267) * TS + ((i % 5) - 2) * 7;
           ctx.beginPath();
           ctx.moveTo(rx, cy);
           ctx.quadraticCurveTo(rx + 6, cy - 1.8 + Math.sin(t * 2.2 + i) * 1.4, rx + 12, cy);
@@ -4181,10 +4202,10 @@
         // เงาปลาแหวกว่ายใต้น้ำตามความอุดมสมบูรณ์ของแหล่งน้ำ
         ctx.fillStyle = 'rgba(24,68,78,.38)';
         for (let i = 0; i < 12; i++) {
-          const fx = ((i * 137 + t * (12 + (i % 3) * 4)) % (160 * TS)) + 40 * TS;
+          const fx = ((i * 137 + t * (12 + (i % 3) * 4)) % (fishSpanW * TS)) + 40 * TS;
           const tx = Math.floor(fx / TS);
           if ((tx >= 177 && tx <= 183) || (tx >= 91 && tx <= 95) || (tx >= 263 && tx <= 267)) continue;
-          const fy = (MAP.riverCenterY ? MAP.riverCenterY(tx) : 170) * TS + Math.sin(t * 1.6 + i) * 14;
+          const fy = (MAP.riverCenterY ? MAP.riverCenterY(tx) : 267) * TS + Math.sin(t * 1.6 + i) * 14;
           ctx.beginPath();
           ctx.ellipse(fx, fy, 4.2, 1.8, Math.sin(t * 2 + i) * 0.15, 0, Math.PI * 2);
           ctx.fill();
@@ -4192,9 +4213,9 @@
         // ประกายแดดระยิบระยับบนผิวน้ำ (Living Water Caustics — Pillar 4)
         ctx.fillStyle = 'rgba(255,238,165,.48)';
         for (let i = 0; i < 16; i++) {
-          const cx = ((i * 97 + t * 14) % (180 * TS)) + 30 * TS;
+          const cx = ((i * 97 + t * 14) % (causticsSpanW * TS)) + 30 * TS;
           const tx = Math.floor(cx / TS);
-          const cy = (MAP.riverCenterY ? MAP.riverCenterY(tx) : 170) * TS + Math.cos(t * 2.5 + i) * 9;
+          const cy = (MAP.riverCenterY ? MAP.riverCenterY(tx) : 267) * TS + Math.cos(t * 2.5 + i) * 9;
           const gl = 0.8 + 0.7 * Math.sin(t * 4.5 + i * 1.9);
           if (gl > 0.4) {
             ctx.beginPath();
@@ -4599,7 +4620,8 @@
         ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
       } else if (b.type === 'river_dock') {
         // วาดเสาไม้ท่าน้ำข้ามธารน้ำปราณทักษิณโดยไม่มีกรอบเส้นทึบปิดกั้นผืนน้ำ
-        const bx0 = 116 * TS, bx1 = 121 * TS, by0 = 165 * TS, by1 = 176 * TS;
+        const bx0 = x + Math.round(w * 0.25), bx1 = x + Math.round(w * 0.75);
+        const by0 = y + 4, by1 = y + h - 4;
         ctx.fillStyle = '#6e4726';
         for (let py = by0; py <= by1; py += 16) {
           ctx.fillRect(bx0 - 2, py - 2, 4, 4);
@@ -6686,6 +6708,39 @@
           ctx.stroke();
           break;
         }
+        case 'FALLEN_STAR_DEFIANCE': {
+          // fallen_star_defiance_crown: cracked star-blade bisecting a 5-petal pear blossom halo with falling-star crescent
+          ctx.strokeStyle = col2;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, -1.8, 9.4, Math.PI * 0.15, Math.PI * 1.35);
+          ctx.stroke();
+          const pCnt = lowQuality ? 3 : 5;
+          for (let i = 0; i < pCnt; i++) {
+            const a = (i * Math.PI * 2) / pCnt - Math.PI / 2;
+            ctx.save();
+            ctx.translate(Math.cos(a) * 6.2, -2.2 + Math.sin(a) * 5.2);
+            ctx.rotate(a);
+            ctx.fillStyle = col1;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 2.7, 1.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.fillStyle = acc;
+          ctx.strokeStyle = col2;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(0, -12.5);
+          ctx.lineTo(2.4, -4.0);
+          ctx.lineTo(0.9, 3.8);
+          ctx.lineTo(-0.9, 3.8);
+          ctx.lineTo(-2.4, -4.0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
         case 'ARENA_GLORY':
         default: {
           // ช่อมงกุฎชัยพฤกษ์เจ้ายุทธจักร & คมทวนคู่ไขว้ (Champion Laurel Wreath + Crossed Halberds)
@@ -6975,6 +7030,20 @@
         case 'cracked_rib_ember': {
           ctx.beginPath(); ctx.arc(mx, my, 2.0, -0.8, 0.8); ctx.stroke();
           ctx.beginPath(); ctx.arc(mx, my, 2.0, Math.PI - 0.8, Math.PI + 0.8); ctx.stroke();
+          break;
+        }
+        case 'fallen_star_defiance_mote': {
+          ctx.beginPath();
+          ctx.moveTo(mx, my - 3.0);
+          ctx.lineTo(mx + 1.6, my - 0.5);
+          ctx.lineTo(mx + 2.8, my + 0.4);
+          ctx.lineTo(mx + 1.1, my + 1.6);
+          ctx.lineTo(mx, my + 3.0);
+          ctx.lineTo(mx - 1.1, my + 1.6);
+          ctx.lineTo(mx - 2.8, my + 0.4);
+          ctx.lineTo(mx - 1.6, my - 0.5);
+          ctx.closePath();
+          ctx.fill();
           break;
         }
         default: {
@@ -9613,7 +9682,7 @@
         const cy = (b.y + b.h / 2) * TS;
         const rx = b.w * TS * 0.58;
         const ry = b.h * TS * 0.36;
-        const pCol = (MAP.PEAK_LAYOUTS && MAP.PEAK_LAYOUTS[b.id] && MAP.PEAK_LAYOUTS[b.id].leylineColor) || '#ffd166';
+        const pCol = b.leylineColor || (Array.isArray(MAP.PEAK_LAYOUTS) && (MAP.PEAK_LAYOUTS.find(p => p && p.id === b.id) || {}).leylineColor) || '#ffd166';
 
         // Active Peak Guardian Formation Ring
         ctx.strokeStyle = pCol;
@@ -9698,10 +9767,13 @@
       // 3. Rising Kongming Sky Lanterns (โคมลอยขงเบ้งยามราตรีและเทศกาล)
       const isBanquet = !!(W.sect && W.sect.festival && W.sect.festival.until > W.t);
       if ((night && night > 0.15) || isBanquet) {
+        const plaza = W.map.byId && W.map.byId.plaza;
+        const baseX = plaza ? (plaza.x + plaza.w / 2 - 45) : Math.round((MAP.W || 360) * 0.35);
+        const baseY = plaza ? (plaza.y + plaza.h + 10) : Math.round((MAP.H || 304) * 0.55);
         const lCount = isBanquet ? 10 : 6;
         for (let i = 0; i < lCount; i++) {
-          const lx = (75 + ((i * 23) % 90)) * TS + Math.sin(t * 0.8 + i) * 12;
-          const ly = (110 - ((t * 5 + i * 14) % 75)) * TS;
+          const lx = (baseX + ((i * 23) % 90)) * TS + Math.sin(t * 0.8 + i) * 12;
+          const ly = (baseY - ((t * 5 + i * 14) % 75)) * TS;
           ctx.fillStyle = 'rgba(255,214,102,0.88)';
           ctx.beginPath();
           ctx.ellipse(lx, ly, 3.2, 4.2, 0, 0, Math.PI * 2);
@@ -10762,7 +10834,7 @@
   const gObj = typeof globalThis !== "undefined" ? globalThis : window;
   const R = gObj.Render;
   if (!R || !R.PATH_VISUAL_SIGNATURES) return;
-  const pMap = {"XIAN":"วิถีเซียน","BODY":"วิถีกายา","GOD":"วิถีเทพศรัทธา","DEMON":"วิถีมาร","HEART_SOUL":"วิถีจิตเซน","MECH_PUPPET":"วิถีหุ่นกลไก","KARMA_SAMSARA":"วิถีสังสารวัฏ","BEAST_SOVEREIGN":"วิถีราชันอสูร","SAGE_SUPPORT":"วิถีปราชญ์โอสถ","CRAFT_CREATION":"วิถีหลอมสร้าง","ARRAY_TALISMAN":"วิถีค่ายกลยันต์","STRATEGY_GOVERNANCE":"วิถีพิชัยยุทธ์","ASTRO_DIVINATION":"วิถีโหราดารา","BUDDHA_DHARMA":"วิถีพุทธธรรม","VOID_SPACE":"วิถีมิติเร้น","SONIC_HARMONY":"วิถีคีตยุทธ์","VENOM_GU":"วิถีพิษกู่","PRIMORDIAL_SHIFTER":"วิถีจำแลงอสูร","CELESTIAL_WEATHER":"วิถีบัญชาฟ้าฝน","WANDERING_DAO":"วิถีคนจร","MERCANTILE_DAO":"วิถีวาณิชย์","DRAGON_VEIN_GEOMANCY":"วิถีชีพจรมังกร","GRAVITY_DAO":"วิถีถ่วงดารา","CHRONO_EPOCH":"วิถีกาลเวลา","INK_LITERATI":"วิถีอักษรปราชญ์","SOUL_PUPPETRY":"วิถีเชิดเงา","PRIMORDIAL_CHAOS":"วิถีโกลาหล","SHADOW_SAMURAI":"วิถีดาบไร้ปราณ","NINPO_SHADOW":"วิถีเร้นเงา","NINPO_ELEMENTAL":"วิถีมุทราธาตุ","DIVINE_SUMMONER":"วิถีอัญเชิญเทวะ","DIVINE_POSSESSION":"วิถีร่างทรงเทวะ","DIVINE_CHANNELER":"วิถีสื่อเทวบัญญัติ","VOID_HERETIC_PACT":"วิถีพันธะสุญตา","OCCULT_MAGE":"วิถีไสยเวทย์","DEVOURING_FLESH":"วิถีกลืนสรีระ","NETHER_GRAVE":"วิถีสุสานยมโลก","ANCESTRAL_RITUAL":"วิถีบรรพชน","TIDE_VOYAGER":"วิถีจ้าวสมุทร","LORE_ARCHIVIST":"วิถีอาลักษณ์","FORTUNE_GAMBLER":"วิถีเดิมพันชะตา","SPIRIT_HUSBANDRY":"วิถีพฤกษาปราณ","ARENA_GLORY":"วิถีสังเวียนยุทธ์","LEG_READ_FORM_BLADE":"วิถีกระบี่อ่านช่องฟ้า","LEG_TRIAGE_MERIDIAN":"วิถีชีพจรประคองสหาย","LEG_STORM_CALLER_TEMPEST":"วิถีจอมพายุบัญชาฟ้า","LEG_JADE_CARAVAN_VOYAGER":"วิถีจอมคาราวานหยก","LEG_OATH_JUDGE_WARDEN":"วิถีผู้คุมสัตย์สาบาน","LEG_ASHEN_KILN_ALCHEMY":"วิถีเตาเถ้าคืนชีวิต","TRANS_CONSTELLATION_RELAY":"วิถีประสานปราณหมู่ดาว","TRANS_FIELD_CLAUSE_SOVEREIGN":"วิถีธรรมนูญฟ้าขีดเขต","TRANS_TEMPO_SOVEREIGN":"วิถีปรมาจารย์จังหวะกาล","TRANS_SEALKEEPER_FORBIDDEN_KEY":"วิถีผู้ถือกุญแจผนึก","TRANS_PRIMAL_VORTEX_MIRROR":"วิถีกระจกสะท้อนหมื่นวิชา","TRANS_DYNASTIC_MANDATE_WEAVER":"วิถีทอชะตาแผ่นดิน","CORPSE_SOVEREIGN":"วิถีจอมคุมศพ","WRAITH_GRIEVANCE":"วิถีวิญญาณแค้น","DEATHLESS_CADAVER":"วิถีกายไร้ชีพ"};
+  const pMap = {"XIAN":"วิถีเซียน","BODY":"วิถีกายา","GOD":"วิถีเทพศรัทธา","DEMON":"วิถีมาร","HEART_SOUL":"วิถีจิตเซน","MECH_PUPPET":"วิถีหุ่นกลไก","KARMA_SAMSARA":"วิถีสังสารวัฏ","BEAST_SOVEREIGN":"วิถีราชันอสูร","SAGE_SUPPORT":"วิถีปราชญ์โอสถ","CRAFT_CREATION":"วิถีหลอมสร้าง","ARRAY_TALISMAN":"วิถีค่ายกลยันต์","STRATEGY_GOVERNANCE":"วิถีพิชัยยุทธ์","ASTRO_DIVINATION":"วิถีโหราดารา","BUDDHA_DHARMA":"วิถีพุทธธรรม","VOID_SPACE":"วิถีมิติเร้น","SONIC_HARMONY":"วิถีคีตยุทธ์","VENOM_GU":"วิถีพิษกู่","PRIMORDIAL_SHIFTER":"วิถีจำแลงอสูร","CELESTIAL_WEATHER":"วิถีบัญชาฟ้าฝน","WANDERING_DAO":"วิถีคนจร","MERCANTILE_DAO":"วิถีวาณิชย์","DRAGON_VEIN_GEOMANCY":"วิถีชีพจรมังกร","GRAVITY_DAO":"วิถีถ่วงดารา","CHRONO_EPOCH":"วิถีกาลเวลา","INK_LITERATI":"วิถีอักษรปราชญ์","SOUL_PUPPETRY":"วิถีเชิดเงา","PRIMORDIAL_CHAOS":"วิถีโกลาหล","SHADOW_SAMURAI":"วิถีดาบไร้ปราณ","NINPO_SHADOW":"วิถีเร้นเงา","NINPO_ELEMENTAL":"วิถีมุทราธาตุ","DIVINE_SUMMONER":"วิถีอัญเชิญเทวะ","DIVINE_POSSESSION":"วิถีร่างทรงเทวะ","DIVINE_CHANNELER":"วิถีสื่อเทวบัญญัติ","VOID_HERETIC_PACT":"วิถีพันธะสุญตา","OCCULT_MAGE":"วิถีไสยเวทย์","DEVOURING_FLESH":"วิถีกลืนสรีระ","NETHER_GRAVE":"วิถีสุสานยมโลก","ANCESTRAL_RITUAL":"วิถีบรรพชน","TIDE_VOYAGER":"วิถีจ้าวสมุทร","LORE_ARCHIVIST":"วิถีอาลักษณ์","FORTUNE_GAMBLER":"วิถีเดิมพันชะตา","SPIRIT_HUSBANDRY":"วิถีพฤกษาปราณ","ARENA_GLORY":"วิถีสังเวียนยุทธ์","LEG_READ_FORM_BLADE":"วิถีกระบี่อ่านช่องฟ้า","LEG_TRIAGE_MERIDIAN":"วิถีชีพจรประคองสหาย","LEG_STORM_CALLER_TEMPEST":"วิถีจอมพายุบัญชาฟ้า","LEG_JADE_CARAVAN_VOYAGER":"วิถีจอมคาราวานหยก","LEG_OATH_JUDGE_WARDEN":"วิถีผู้คุมสัตย์สาบาน","LEG_ASHEN_KILN_ALCHEMY":"วิถีเตาเถ้าคืนชีวิต","TRANS_CONSTELLATION_RELAY":"วิถีประสานปราณหมู่ดาว","TRANS_FIELD_CLAUSE_SOVEREIGN":"วิถีธรรมนูญฟ้าขีดเขต","TRANS_TEMPO_SOVEREIGN":"วิถีปรมาจารย์จังหวะกาล","TRANS_SEALKEEPER_FORBIDDEN_KEY":"วิถีผู้ถือกุญแจผนึก","TRANS_PRIMAL_VORTEX_MIRROR":"วิถีกระจกสะท้อนหมื่นวิชา","TRANS_DYNASTIC_MANDATE_WEAVER":"วิถีทอชะตาแผ่นดิน","CORPSE_SOVEREIGN":"วิถีจอมคุมศพ","WRAITH_GRIEVANCE":"วิถีวิญญาณแค้น","DEATHLESS_CADAVER":"วิถีกายไร้ชีพ","FALLEN_STAR_DEFIANCE":"วิถีดาราคล้อยทวนชะตา"};
   for (const [pid, sig] of Object.entries(R.PATH_VISUAL_SIGNATURES)) {
     if (sig && pMap[pid]) sig.nameTh = pMap[pid];
   }

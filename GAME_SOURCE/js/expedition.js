@@ -1068,12 +1068,17 @@
       if (W.world && W.world.resourcePool && Number.isFinite(W.world.resourcePool.stones)) W.world.resourcePool.stones += spent;
     }
     Object.keys(S.stock).forEach(k => {
-      if (ECO.isPill(k) && S.stock[k] > 10) {
-        const n = S.stock[k] - 6;
-        if (ECO.take(W, k, n)) {
-          const v = Math.round(ECO.price(W, k) * 0.7 * n);
-          ECO.earn(W, v, 'ขายโอสถส่วนเกิน', { fromPool: true });
-          sold += v;
+      if (ECO.isPill(k) && !k.startsWith('P:BASIC_')) {
+        const resFloor = Math.max(6, ECO.reserveFloor ? ECO.reserveFloor(W, k) : 6);
+        const spawned = (S.spawnedPills && S.spawnedPills[k]) || 0;
+        const natural = Math.max(0, S.stock[k] - spawned);
+        if (natural > resFloor) {
+          const n = natural - resFloor;
+          if (ECO.take(W, k, n)) {
+            const v = Math.round(ECO.price(W, k) * 0.7 * n);
+            ECO.earn(W, v, 'ขายโอสถส่วนเกิน', { fromPool: true });
+            sold += v;
+          }
         }
       }
     });
@@ -1087,7 +1092,7 @@
         const pickPath = W.rng.pick(_caravanEligiblePaths);
         const manualId = 'MANUAL_PATH_' + pickPath;
         const mPrice = (ECO.itemById && ECO.itemById[manualId] && ECO.itemById[manualId].price) || 1200;
-        if ((S.stones - spent) >= mPrice + 400 && ECO.pay(W, mPrice, 'คาราวานซื้อคัมภีร์มหาวิถี ' + manualId)) {
+        if (S.stones >= mPrice + 400 && ECO.pay(W, mPrice, 'คาราวานซื้อคัมภีร์มหาวิถี ' + manualId)) {
           if (W.world && W.world.resourcePool && typeof W.world.resourcePool.stones === 'number') {
             W.world.resourcePool.stones += mPrice;
           }
@@ -2993,7 +2998,8 @@
       });
       let manualLooted = null;
       const allTechs = (JD && JD.TECH && JD.TECH.techniques) || [];
-      const unowned = allTechs.find(t => t && (t.tier || 1) >= 4 && !(W.sect.library || []).includes(t.id));
+      const fseUnlocked = !!(W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+      const unowned = allTechs.find(t => t && (t.tier || 1) >= 4 && !(t.year10Locked && !fseUnlocked) && !(W.sect.library || []).includes(t.id));
       if (unowned) {
         W.sect.library = W.sect.library || [];
         W.sect.library.push(unowned.id);
@@ -3711,7 +3717,8 @@
     }
     if (tpl.grantManual) {
       const allTechs = (JD && JD.TECH && JD.TECH.techniques) || [];
-      const pickTech = allTechs.find(t => t && (t.tier || 1) >= 4 && !(W.sect.library || []).includes(t.id)) || null;
+      const fseUnlocked = !!(W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+      const pickTech = allTechs.find(t => t && (t.tier || 1) >= 4 && !(t.year10Locked && !fseUnlocked) && !(W.sect.library || []).includes(t.id)) || null;
       if (pickTech) {
         W.sect.library = W.sect.library || [];
         if (!W.sect.library.includes(pickTech.id)) W.sect.library.push(pickTech.id);
@@ -5857,11 +5864,12 @@
         continue;
       }
       const why = String(tx.why || 'รายการทั่วไป').split(':')[0].trim();
-      if (tx.amt > 0) {
-        stoneIncome += tx.amt;
-        incByReason[why] = (incByReason[why] || 0) + tx.amt;
-      } else if (tx.amt < 0) {
-        const absAmt = Math.abs(tx.amt);
+      const signedAmt = (tx.kind === 'out' && tx.amt > 0) ? -tx.amt : tx.amt;
+      if (signedAmt > 0) {
+        stoneIncome += signedAmt;
+        incByReason[why] = (incByReason[why] || 0) + signedAmt;
+      } else if (signedAmt < 0) {
+        const absAmt = Math.abs(signedAmt);
         stoneExpense += absAmt;
         expByReason[why] = (expByReason[why] || 0) + absAmt;
       }
@@ -7519,12 +7527,23 @@
     X.ensureWanderingLegends(W);
     if (!Array.isArray(W.world.secretRealms)) W.world.secretRealms = [];
 
-    const fseUnlocked = !!(W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+    const fse = W && W.world && W.world.fallenStarEpic;
+    const fseUnlocked = !!(fse && fse.path59Unlocked);
     const keys = Object.keys(X.SECRET_REALM_TEMPLATES).filter(k => {
       const tDef = X.SECRET_REALM_TEMPLATES[k];
       return !(tDef && tDef.year10Locked && !fseUnlocked);
     });
-    const chosenKey = (tplId && X.SECRET_REALM_TEMPLATES[tplId]) ? tplId : keys[(W.day || 0) % Math.max(1, keys.length)];
+    let chosenKey;
+    if (tplId && X.SECRET_REALM_TEMPLATES[tplId]) {
+      chosenKey = tplId;
+    } else if (fseUnlocked && !fse._starAshMoundSpawnedOnce && keys.includes('REALM_STAR_ASH_MOUND')) {
+      chosenKey = 'REALM_STAR_ASH_MOUND';
+      fse._starAshMoundSpawnedOnce = true;
+    } else {
+      const spawnSeq = Number.isInteger(W.world.secretRealmSpawnSeq) ? W.world.secretRealmSpawnSeq : Math.floor((W.day || 0) / 28);
+      W.world.secretRealmSpawnSeq = spawnSeq + 1;
+      chosenKey = keys[spawnSeq % Math.max(1, keys.length)];
+    }
     let tpl = X.SECRET_REALM_TEMPLATES[chosenKey];
     if (chosenKey === 'REALM_STAR_ASH_MOUND') {
       const moundState = (W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.starAshMoundState) || 'BATTLEFIELD_CRATER';
@@ -7934,7 +7953,8 @@
           if (hyd && hyd.ok) recruitedDisciple = hyd.npc;
         }
         const allTechs = (JD && JD.TECH && JD.TECH.techniques) || [];
-        const bonusTech = allTechs.find(t => t && !(W.sect.library || []).includes(t.id));
+        const fseUnlocked = !!(W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+        const bonusTech = allTechs.find(t => t && !(t.year10Locked && !fseUnlocked) && !(W.sect.library || []).includes(t.id));
         if (bonusTech && W.sect.library) W.sect.library.push(bonusTech.id);
         outcome = 'SHELTERED_REFUGEE';
         titleTh = 'ยอดศิษย์ผู้ลี้ภัยศึกยุทธภพหนีตายมาขอพึ่งใบบุญหน้าประตูสำนัก!';
@@ -10193,10 +10213,10 @@
       if (st.empireSupportScore >= 65) counts.IRON_SCALE += 1;
       counts.GUILD_BROKER += 1; // Permanent 60% Trade Hall budget weight in Mediation Hall (Book 95)
       const calBl = (g.SIM && g.SIM.calendar) ? g.SIM.calendar(W.t || 0) : null;
-      const actFest = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive ? X.ANNUAL_FESTIVALS.getActive(W, calBl) : null) || (calBl && X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.DEFS ? X.ANNUAL_FESTIVALS.DEFS.find(df => df.month === calBl.month) : null);
+      const actFest = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive) ? X.ANNUAL_FESTIVALS.getActive(W, calBl) : null;
       if (actFest && actFest.guildClout) counts.GUILD_BROKER += actFest.guildClout;
       if (actFest && actFest.ironScaleClout) counts.IRON_SCALE += actFest.ironScaleClout;
-      const actGF = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive ? X.GRAND_FESTIVALS.getActive(W, calBl) : null) || (calBl && X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.DEFS ? X.GRAND_FESTIVALS.DEFS.find(gf => gf.month === calBl.month && calBl.year >= gf.firstYear && ((calBl.year - gf.firstYear) % gf.cycleYears === 0)) : null);
+      const actGF = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive) ? X.GRAND_FESTIVALS.getActive(W, calBl) : null;
       if (actGF && actGF.guildClout) counts.GUILD_BROKER += actGF.guildClout;
       if (actGF && actGF.ironScaleClout) counts.IRON_SCALE += actGF.ironScaleClout;
 
@@ -10439,7 +10459,7 @@
 
         if (canMediate && stones >= fineCost + 300 && mCaut >= 48 && defyScore < 35) {
           wRec.stance = "MEDIATE_FINE";
-          if (g.ECO && g.ECO.spend) g.ECO.spend(W, fineCost, "ค่าปรับไกล่เกลี่ยหอไกล่เกลี่ยกลาง (" + wRec.caseCodeTh + ")");
+          if (g.ECO && g.ECO.pay) g.ECO.pay(W, fineCost, "ค่าปรับไกล่เกลี่ยหอไกล่เกลี่ยกลาง (" + wRec.caseCodeTh + ")");
           else if (W.sect) W.sect.stones = Math.max(0, W.sect.stones - fineCost);
           st.treasuryStones = (st.treasuryStones || 0) + fineCost;
           this.closeWarrant(W, wRec, "MEDIATED", "สำนักจ่ายค่าปรับไกล่เกลี่ย " + fineCost + " ศิลา (รวมค่าธรรมเนียมหอไกล่เกลี่ย 1.5%)");
@@ -10547,13 +10567,27 @@
       const partyMaxStage = alive.reduce((mx, u) => Math.max(mx, (u.cult && u.cult.stage) || 1), 1);
       const winChance = clamp(0.45 + (partyMaxStage - (pick.targetStage || 4)) * 0.14 + (alive.length - 1) * 0.08, 0.15, 0.88);
       if (W.rng.chance(winChance)) {
-        const netPay = pick.bountyNet || Math.round((pick.bountyGross || 400) * (1 - this.COURT_UPKEEP_RATE));
-        const seizedBonus = Math.round((pick.bountyGross || 400) * this.SEIZED_ASSET_SHARE * 0.5);
-        out.stones += netPay + seizedBonus;
-        st.treasuryStones = (st.treasuryStones || 0) + Math.round((pick.bountyGross || 400) * this.COURT_UPKEEP_RATE);
+        const wantPay = pick.bountyNet || Math.round((pick.bountyGross || 400) * (1 - this.COURT_UPKEEP_RATE));
+        const wantBonus = Math.round((pick.bountyGross || 400) * this.SEIZED_ASSET_SHARE * 0.5);
+        let paidTotal = 0;
+        const fromCourt = Math.min(wantPay + wantBonus, Math.max(0, Math.floor(st.treasuryStones || 0)));
+        if (fromCourt > 0) {
+          st.treasuryStones = Math.max(0, (st.treasuryStones || 0) - fromCourt);
+          paidTotal += fromCourt;
+        }
+        const remNeed = (wantPay + wantBonus) - paidTotal;
+        const pool = W.world && W.world.resourcePool;
+        if (remNeed > 0 && pool && Number.isFinite(pool.stones) && pool.stones > 0) {
+          const fromPool = Math.min(remNeed, Math.floor(pool.stones));
+          pool.stones -= fromPool;
+          paidTotal += fromPool;
+        }
+        const netPay = Math.min(wantPay, paidTotal);
+        const seizedBonus = Math.max(0, paidTotal - netPay);
+        out.stones += paidTotal;
         st.credibility = clamp((st.credibility || 72) + 3, 10, 100);
         const leadName = (g.HC && g.HC.fullName) ? g.HC.fullName(alive[0]) : alive[0].id;
-        ex.journal.push("⚖️ ปราบผู้ต้องหาสมุดปกดำ " + pick.caseCodeTh + " (" + pick.targetNameTh + ") รับค่าหัวสุทธิ " + netPay + " ศิลา (หลังหักค่าดูแลศาล 12%) + ส่วนแบ่งทรัพย์ริบ " + seizedBonus + " ศิลา");
+        ex.journal.push("⚖️ ปราบผู้ต้องหาสมุดปกดำ " + pick.caseCodeTh + " (" + pick.targetNameTh + ") รับค่าหัวสุทธิ " + netPay + " ศิลา" + (seizedBonus > 0 ? (" + ส่วนแบ่งทรัพย์ริบ " + seizedBonus + " ศิลา") : ""));
         if (W.fame) W.fame(6);
         if (g.SIM && g.SIM.PROSE && g.SIM.PROSE.recordLifeChapter) {
           g.SIM.PROSE.recordLifeChapter(W, alive[0], "ปราบผู้ต้องหาสมุดปกดำ " + pick.caseCodeTh + " (" + pick.targetNameTh + ") รับรางวัลศาลล่าค่าหัว", "combat");
@@ -10680,8 +10714,8 @@
       const activeHunts = st.activeWarrants.filter(w => w && (w.stance === "DEFY_HARBOR" || w.stance === "FUGITIVE_AT_LARGE"));
       const sects = allSectsNow.filter(s => s && !s.collapsed && s.livingRoster && s.livingRoster.leader);
       const calHunt = (g.SIM && g.SIM.calendar) ? g.SIM.calendar(W.t || 0) : null;
-      const actFestHunt = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive ? X.ANNUAL_FESTIVALS.getActive(W, calHunt) : null) || (calHunt && X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.DEFS ? X.ANNUAL_FESTIVALS.DEFS.find(df => df.month === calHunt.month) : null);
-      const actGfHunt = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive ? X.GRAND_FESTIVALS.getActive(W, calHunt) : null) || (calHunt && X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.DEFS ? X.GRAND_FESTIVALS.DEFS.find(gf => gf.month === calHunt.month && calHunt.year >= gf.firstYear && ((calHunt.year - gf.firstYear) % gf.cycleYears === 0)) : null);
+      const actFestHunt = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive) ? X.ANNUAL_FESTIVALS.getActive(W, calHunt) : null;
+      const actGfHunt = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive) ? X.GRAND_FESTIVALS.getActive(W, calHunt) : null;
       const festDamp = !!((actFestHunt && actFestHunt.blackLedgerDampen) || (actGfHunt && (actGfHunt.blackLedgerDampen || (actGfHunt.clashMult && actGfHunt.clashMult <= 0.3))));
       const festHuntRate = (festDamp && st.dominantFactionId === "IRON_SCALE") ? 0.06 : 0.16;
       for (let i = 0; i < activeHunts.length; i++) {
@@ -10965,7 +10999,8 @@
         if (W.log) W.log("event", "🔔 เทศกาลระฆังชามเปล่า: " + (W.sect.name || "สำนัก") + " ปิดประตูเขาสำรองเสบียงเหมันต์ งดตั้งโรงทานในปีนี้", master ? [master.id] : []);
       }
 
-      const extSects = (W.world && Array.isArray(W.world.sects)) ? W.world.sects.filter(s => s && !s.collapsed && s.livingRoster) : [];
+      const extAll = (W.world && Array.isArray(W.world.allSects) && W.world.allSects.length) ? W.world.allSects : ((W.world && Array.isArray(W.world.sects)) ? W.world.sects : []);
+      const extSects = extAll.filter(s => s && !s.collapsed && s.livingRoster && !s.livingRoster.collapsed);
       extSects.forEach(s => {
         const r = s.livingRoster;
         const ldr = r.leader;
@@ -11039,8 +11074,9 @@
         homeLiving.forEach(n => { g.HC.experience(n, "insight", f.insightGain); });
       }
       if (f.truce && f.dayIdx === 1) {
-        ((W.world && W.world.sects) || []).forEach(s => {
-          if (s && !s.collapsed && (s.attitude || 0) > -35) {
+        const trucePool = (W.world && Array.isArray(W.world.allSects) && W.world.allSects.length) ? W.world.allSects : ((W.world && W.world.sects) || []);
+        trucePool.forEach(s => {
+          if (s && !s.collapsed && (!s.livingRoster || !s.livingRoster.collapsed) && (s.attitude || 0) > -35) {
             s.attitude = clamp((s.attitude || 0) + 2, -100, 100);
           }
         });
@@ -11499,7 +11535,10 @@
     _releaseCampaignUnit(W, u, actor) {
       if (u.source === 'HOME' && actor?.fseDeployment === u.id) {
         delete actor.fseDeployment;
-        if (!actor.travel && !actor.expId && !actor.exiled) actor.away = false;
+        if (!actor.travel && !actor.expId && !actor.exiled) {
+          actor.away = false;
+          actor.hidden = false;
+        }
         if (!actor.dead) actor.lastFseDutyDay = W.day;
       }
       u.status = 'DONE';
@@ -11538,7 +11577,7 @@
         const leader = r.stance;
         if (!leader) continue;
         const courage = home ? HC.eff(leader, 'personality.courage') : leader.martial ?? 50;
-        const duty = home ? HC.eff(leader, 'values.justice') : leader.integrity ?? 50;
+        const duty = home ? HC.eff(leader, 'personality.integrity') : leader.integrity ?? 50;
         const threat = Math.max(...sites.map(f => f.charge), 0);
         const commitment = (courage * 0.38 + duty * 0.34 + threat * 0.32) - st.sectSuspicion * 0.22;
         // A cautious sect may delay. A worsening front makes even reluctant leaders reconsider.
@@ -11548,7 +11587,7 @@
           if (!n?.id || n.dead || n.exiled || n.sealed || n.away || n.travel || n.expId || n.fseDeployment || n.act?.id === 'fight'
             || n.ext?.longevity?.stasis || n.longevity?.stasis || active.some(u => u.sectId === r.id && u.memberId === n.id)) return false;
           if (home) {
-            if (HC.eff(n, 'personality.courage') * 0.53 + HC.eff(n, 'values.justice') * 0.34 + threat * 0.38 < 34) return false;
+            if (HC.eff(n, 'personality.courage') * 0.53 + HC.eff(n, 'personality.integrity') * 0.34 + threat * 0.38 < 34) return false;
             if (n.id === W.sect.masterId || !n.cult || n.h.state.hp / CULT.hpMax(n) < 0.72 || n.h.state.energy < 30
               || W.day - (n.lastFseDutyDay ?? -Infinity) < 8) return false;
           } else if ((n.wounds || 0) >= 38 || W.day - (n.lastFseDutyDay ?? -Infinity) < 8) return false;
@@ -11556,15 +11595,15 @@
         });
         if (!candidates.length) continue;
         // Prefer willing, rested cultivators. Rank alone cannot assign a person already committed elsewhere.
-        const willingness = n => home ? HC.eff(n, 'personality.courage') * 0.45 + HC.eff(n, 'values.justice') * 0.28 + n.cult.stage * 3
+        const willingness = n => home ? HC.eff(n, 'personality.courage') * 0.45 + HC.eff(n, 'personality.integrity') * 0.28 + n.cult.stage * 3
           : (n.integrity || 50) * 0.42 + (n.martial || 40) * 0.28 + (n.stage || 1) * 3;
         const actor = candidates.sort((a, b) => willingness(b) - willingness(a))[0];
         const stage = home ? actor.cult.stage : actor.stage || 1;
         const path = home ? actor.cult.path : actor.path;
         const kindness = home ? HC.eff(actor, 'personality.empathy') : actor.integrity ?? 50;
         const insight = home ? HC.eff(actor, 'intellect.comprehension') : actor.wisdom ?? 50;
-        const medic = path === 'MEDICINE_ALCHEMY' || path === 'HEART_SOUL' || kindness > 78;
-        const engineer = path === 'ARRAY_FORMATION' || path === 'MECH_PUPPET' || insight > 74;
+        const medic = ['CRAFT_CREATION', 'SAGE_SUPPORT', 'SPIRIT_HUSBANDRY', 'HEART_SOUL'].includes(path) || kindness > 78;
+        const engineer = ['ARRAY_TALISMAN', 'MECH_PUPPET', 'CRAFT_CREATION'].includes(path) || insight > 74;
         const u = { id: `${r.id}:${actor.id}`, memberId: actor.id, sectId: r.id, source: home ? 'HOME' : 'EXTERNAL',
           side: 'ALLIANCE', name: home ? HC.fullName(actor) : actor.nameTh || actor.name || actor.id,
           faction: r.name, origin: r.node, hp: home ? Math.round(actor.h.state.hp / CULT.hpMax(actor) * 100) : 100 - (actor.wounds || 0),
@@ -11603,6 +11642,7 @@
           if (g.AI && g.AI.release) g.AI.release(W, actor);
           actor.fseDeployment = u.id;
           actor.away = true;
+          actor.hidden = true;
         }
         active.push(u);
         this._campaignEvent(W, st, 'DEPARTED', selected.f, `${u.name} (${r.name}) ออกเดินทาง: ${this.CAMPAIGN_ACTIONS[u.objective]}`, u);
@@ -11845,6 +11885,7 @@
           if (g.AI && g.AI.release) g.AI.release(W, actor);
           actor.fseDeployment = u.id;
           actor.away = true;
+          actor.hidden = true;
         }
         this._campaignEvent(W, st, 'DEPARTED', front, u.name + ' ออกเดินทางไปฟื้นฟูเส้นทาง', u);
         return;
@@ -11883,7 +11924,8 @@
           const hurt = friends.filter(a => a.hp < 70).sort((a, b) => a.hp - b.hp)[0];
           let action = 'STRIKE';
           let note = '';
-          const remedy = u.hp < 55 && actor?.inv?.pills && Object.keys(actor.inv.pills).find(key => {
+          const abstainsPills = actor && CULT && (CULT.isAbstainingFromPills ? CULT.isAbstainingFromPills(actor) : ((actor.voluntaryVows && actor.voluntaryVows.VOW_NO_MEDICINE && actor.voluntaryVows.VOW_NO_MEDICINE.active) || (actor.daoOath && actor.daoOath.upheld && actor.daoOath.id === 'VOW_ABSTAIN_PILLS')));
+          const remedy = !abstainsPills && u.hp < 55 && actor?.inv?.pills && Object.keys(actor.inv.pills).find(key => {
             const effect = ECO.pillInfo(key)?.effect;
             return actor.inv.pills[key] > 0 && effect?.healHealth > 0 && !(effect.maxRecipients > 1);
           });
@@ -12067,7 +12109,9 @@
         this._addClue(st, "CLUE_Y5_RESONANCE_SPIKES", "หมุดเหล็กสะท้อนเสียงระฆังหมื่นปี", msg, day, "ชาวบ้านแถบเนินเถ้าดารา");
         X.recordChronicle(W, {
           category: "WITNESS_EPOCH",
-          reportFormat: "JIANGHU_TEAHOUSE_RUMOR",
+          reportFormat: "TAVERN_BALLAD",
+          isRumor: true,
+          unverified: true,
           icon: "🌑",
           titleTh: "เงางอบเทาตอกหมุดเหล็กรอบเนินเถ้าดารากลางเสียงระฆังหมื่นปี",
           storyTh: msg,
@@ -12106,7 +12150,9 @@
           }
           X.recordChronicle(W, {
             category: "SECRET_REALM",
-            reportFormat: "JIANGHU_TEAHOUSE_RUMOR",
+            reportFormat: "TAVERN_BALLAD",
+          isRumor: true,
+          unverified: true,
             icon: "🌿",
             titleTh: "กิ่งสาลี่แห้งชี้เบาะแส! " + inv.nameTh + " สกัดกรุหุ่นจักรกลโบราณสำเร็จ",
             storyTh: msg,
@@ -12120,7 +12166,9 @@
           this._addClue(st, "CLUE_BRONZE_COIN", "เหรียญสำริดคราสทมิฬตกหล่นกลางตลาด", msg, day, "พ่อค้าตลาดเช้าตีนเขาชิงซี");
           X.recordChronicle(W, {
             category: "MARKET_TAX_ECONOMY",
-            reportFormat: "JIANGHU_TEAHOUSE_RUMOR",
+            reportFormat: "TAVERN_BALLAD",
+          isRumor: true,
+          unverified: true,
             icon: "🪙",
             titleTh: "ชายงอบเทากว้านซื้อแร่ดาราและเหรียญสำริดคราสทมิฬปริศนา",
             storyTh: msg,
@@ -12153,7 +12201,9 @@
           }
           X.recordChronicle(W, {
             category: "COURT_POLITICS",
-            reportFormat: "JIANGHU_TEAHOUSE_RUMOR",
+            reportFormat: "TAVERN_BALLAD",
+          isRumor: true,
+          unverified: true,
             icon: "🌿",
             titleTh: "เปิดโปงแผนยุยง! กิ่งสาลี่แห้งช่วยหยุดศึกสายเลือดระหว่างสำนัก",
             storyTh: msg,
@@ -12168,7 +12218,9 @@
           this._pushRumor(st, day, yr, msg, "FALSE_FLAG_HIT");
           X.recordChronicle(W, {
             category: "COURT_POLITICS",
-            reportFormat: "JIANGHU_TEAHOUSE_RUMOR",
+            reportFormat: "TAVERN_BALLAD",
+          isRumor: true,
+          unverified: true,
             icon: "🗡️",
             titleTh: "เหตุลอบสังหารขบวนม้าปริศนา จุดไฟระแวงในสภาสิบเก้าสำนัก",
             storyTh: msg,
@@ -12343,7 +12395,7 @@
     EMPIRES: Object.freeze({
       TIANGU: { id: 'TIANGU', codeNum: 0, nameTh: 'มหาจักรวรรดิโบราณเทียนกู่', royalClanTh: 'ราชวงศ์กู่โบราณ' },
       BEIMING: { id: 'BEIMING', codeNum: 1, nameTh: 'จักรวรรดิเป่ยหมิง (แดนเหนือ)', royalClanTh: 'สกุลกู่ (#46 กู่เทียนเฉิน / #47 กู่ชิงเสวี่ย)' },
-      DONGHUANG: { id: 'DONGHUANG', codeNum: 2, nameTh: 'มหาอาณาจักรตงหวง (แดนตะวันออก)', royalClanTh: 'สกุลซือหม่า (#52 มหาเสนาบดีซือหม่าชิง / #54 เหยียนหลัว)' },
+      DONGHUANG: { id: 'DONGHUANG', codeNum: 2, nameTh: 'มหาอาณาจักรตงหวง (แดนตะวันออก)', royalClanTh: 'สกุลซือหม่า (#51 มหาอัครเสนาบดีซือหม่าอี้เซวียน / #52 ซือหม่าชิง / #54 เหยียนหลัว)' },
       XIRONG: { id: 'XIRONG', codeNum: 3, nameTh: 'จักรวรรดิซีหรง (แดนตะวันตก)', royalClanTh: 'สกุลทัวป๋า (#57 ทัวป๋าหงเหลียน)' }
     }),
     ERA5_SURVIVOR_LONGEVITY_RULES: Object.freeze({
@@ -12376,7 +12428,8 @@
       46: { id: 'FIG_46_GU_TIANCHEN', nameTh: 'จักรพรรดิเป่ยหมิง กู่เทียนเฉิน (#46)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ประมุขสกุลกู่แห่งแดนเหนือผู้หมายฟื้นฟูบัลลังก์เทียนกู่' },
       47: { id: 'FIG_47_GU_QINGXUE', nameTh: 'องค์หญิงน้ำแข็ง กู่ชิงเสวี่ย (#47)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ทายาทสายเลือดเหมันต์แห่งราชวงศ์เป่ยหมิง' },
       49: { id: 'FIG_49_XING_YUN', nameTh: 'ผู้สืบทอดดารา ซิงอวิ๋น (#49)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ทายาทผู้ถือป้ายหยกดาราของซิงเฉินจื่อ (#16)' },
-      52: { id: 'FIG_52_SIMA_QING', nameTh: 'มหาเสนาบดี ซือหม่าชิง (#52)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ผู้กุมอำนาจสูงสุดแห่งมหาอาณาจักรตงหวง' },
+      51: { id: 'FIG_51_SIMA_YIXUAN', nameTh: 'มหาอัครเสนาบดี ซือหม่าอี้เซวียน (#51)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ผู้กุมอำนาจสูงสุดและอัครเสนาบดีแห่งมหาอาณาจักรตงหวง' },
+      52: { id: 'FIG_52_SIMA_QING', nameTh: 'รองเสนาบดี ซือหม่าชิง (#52)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ขุนนางคนสำคัญสายตระกูลซือหม่าแห่งมหาอาณาจักรตงหวง' },
       53: { id: 'FIG_53_WAN_JINNIANG', nameTh: 'นายหญิงหอการค้า ว่านจินเหนียง (#53)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ประมุขเครือข่ายการค้าหมื่นสมุทรแห่งตงหวง' },
       54: { id: 'FIG_54_YAN_LUO', nameTh: 'หัวหน้าสำนักตรวจการ เหยียนหลัว (#54)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'ผู้ถือมีดสั้นเสี่ยวหลี่และพู่กันพิพากษาแห่งตงหวง' },
       57: { id: 'FIG_57_TUOBA_HONGLIAN', nameTh: 'แม่ทัพหญิงเพลิงโลหิต ทัวป๋าหงเหลียน (#57)', era: 'ERA_4_CURRENT_CONVERGENCE', roleTh: 'จอมทัพหน้าแห่งจักรวรรดิซีหรงแดนตะวันตก' }
@@ -12474,9 +12527,9 @@
       id: 'BALLAD_10_YAN_LUO_SHADOW_DECREE',
       macroRegion: 'EASTERN_PLAINS',
       titleTh: 'ข่าวลือสำนักตรวจการตงหวงออกตามล่าเศษแผ่นหยกดำ',
-      storyTh: 'คนเดินม้าต่างโจษจันกันทั่วโต๊ะสุราว่า มือปราบชุดดำของเอี๊ยนหลัวกำลังตั้งด่านตรวจค้นขบวนสินค้าอย่างเข้มงวด เพื่อตามหาเศษแผ่นหยกดำที่มีอักษรโบราณจากยุคเทียนกู่',
+      storyTh: 'คนเดินม้าต่างโจษจันกันทั่วโต๊ะสุราว่า มือปราบชุดดำของเหยียนหลัวกำลังตั้งด่านตรวจค้นขบวนสินค้าอย่างเข้มงวด เพื่อตามหาเศษแผ่นหยกดำที่มีอักษรโบราณจากยุคเทียนกู่',
       involvedSects: ['สำนักตรวจการตงหวง'],
-      involvedFigures: ['เอี๊ยนหลัว (#54)', 'ซิงอวิ๋น (#49)']
+      involvedFigures: ['เหยียนหลัว (#54)', 'ซิงอวิ๋น (#49)']
     }
   ]);
 
@@ -12666,7 +12719,7 @@
       anchorNodeIds: ['PASS_BM_HANLONG_GATE', 'TOWN_BM_BAIMEI_OLD_FORT', 'PASS_BM_XUEFENG_WEST'],
       remnantSignTh: 'หัวทวนสำริดหักและแผนที่หนังแกะที่วาดโค้งน้ำโบราณก่อนแผ่นดินทรุด',
       courtAccountTh: 'เป่ยหมิงบันทึกว่าเป็นกองทัพขุนศึกนอกรีตที่ถูกปฐมกษัตริย์สกุลกู่ปราบปรามจนราบคาบ',
-      folkAccountTh: 'พรานแดนเหนือเล่าว่าเป็นกองทัพผู้รอดชีวิตที่ตั้งค่ายสกัดอสูร裂缝มิติจนตัวตายหมดทั้งเจ็ดกองธง'
+      folkAccountTh: 'พรานแดนเหนือเล่าว่าเป็นกองทัพผู้รอดชีวิตที่ตั้งค่ายสกัดอสูรรอยแยกมิติจนตัวตายหมดทั้งเจ็ดกองธง'
     }),
     DYN_HUANGSHA_OASIS: Object.freeze({
       id: 'DYN_HUANGSHA_OASIS',
@@ -12703,6 +12756,7 @@
     {"id": "FACT_V370_10_TRANS_SEALKEEPER_FORBIDDEN_KEY", "titleTh": "ปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน)", "era": "ยุคสำรวจซากคลังโบราณหลังสงครามใหญ่", "polityId": "POL_XIRONG", "regionId": "WESTERN_BADLANDS", "originType": "LOWLY_UPPER_WORLD", "pathId": "TRANS_SEALKEEPER_FORBIDDEN_KEY", "summaryTh": "ปมเชือกผูกหีบสินค้าแตกหักง่ายของพนักงานคลังชั้นผู้น้อยในโลกเบื้องบน — สองสำนักยันต์ถกเถียงกันไม่จบว่าควรถ่ายระบายไออันตรายในปมผนึกทิ้งกลางทางหรือถือไปส่งผู้เชี่ยวชาญ", "layer": "PROVINCIAL_VEIL", "category": "LINEAGE", "anchorNodeIds": ["CITY_XR_CHIYAN_CAPITAL"], "relatedPaths": ["TRANS_SEALKEEPER_FORBIDDEN_KEY"], "relatedFigures": [], "secretGate": false, "defaultAccount": "FOLK_ORAL", "accounts": {"FOLK_ORAL": {"id": "FOLK_ORAL", "labelTh": "เรื่องเล่าชาวบ้าน · ปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน)", "credibilityBase": 46, "biasTh": "ชาวบ้านและนักเดินทางมักแต่งเติมปาฏิหาริย์และสลับชื่อเจ้าของเคล็ดวิชา", "summaryTh": "เรื่องเล่าตามโรงน้ำชาและท่าเรือกล่าวขานถึงปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน) ว่าเคยพลิกชะตาศึกสำคัญในถิ่นนี้"}, "COURT_CANON": {"id": "COURT_CANON", "labelTh": "จดหมายเหตุราชสำนัก · ปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน)", "credibilityBase": 62, "biasTh": "ราชสำนักบันทึกโดยเน้นผลต่อความมั่นคงด่านชายแดนและเสถียรภาพการปกครอง", "summaryTh": "บันทึกหอราชสำนักระบุที่มาของปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน) โดยเชื่อมโยงกับเหตุการณ์บ้านเมืองและการจัดระเบียบผู้ฝึกตน"}, "SECT_ORTHODOX": {"id": "SECT_ORTHODOX", "labelTh": "อรรถาธิบายหอคัมภีร์ · ปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน)", "credibilityBase": 74, "biasTh": "สำนักหลักให้ความสำคัญกับสายสืบทอดที่ตรวจสอบได้และข้อจำกัดตบะในโลกเบื้องล่าง", "summaryTh": "ปมเชือกผูกหีบสินค้าแตกหักง่ายของพนักงานคลังชั้นผู้น้อยในโลกเบื้องบน — สองสำนักยันต์ถกเถียงกันไม่จบว่าควรถ่ายระบายไออันตรายในปมผนึกทิ้งกลางทางหรือถือไปส่งผู้เชี่ยวชาญ"}, "VERIFIED_CHRONICLE": {"id": "VERIFIED_CHRONICLE", "labelTh": "หลักฐานผู้ปฏิบัติจริง · ปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน)", "credibilityBase": 86, "biasTh": "พยานผู้ฝึกจริงยึดผลลัพธ์และต้นทุนที่วัดได้ ตัดเรื่องเล่าเกินจริงออก", "summaryTh": "ผู้ฝึกปฏิบัติยืนยันว่าปฐมบทวิถีผู้ถือกุญแจผนึก (เหนือตำนาน) ทำงานภายใต้กฎม่านฟ้าและสเกลตบะโลกเบื้องล่าง ต้องแลกด้วยเงื่อนไขและจังหวะจริง"}}},
     {"id": "FACT_V370_11_TRANS_PRIMAL_VORTEX_MIRROR", "titleTh": "ปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน)", "era": "ยุคชุมนุมหอคัมภีร์ห้าสำนัก", "polityId": "POL_DONGHUANG", "regionId": "EASTERN_PLAINS", "originType": "ASCENDED_LOWER_MASTER", "pathId": "TRANS_PRIMAL_VORTEX_MIRROR", "summaryTh": "อาลักษณ์พเนจรที่รวบรวมบันทึกวิชาต่างสำนักข้ามสามชั่วคนก่อนบรรลุและข้ามม่านฟ้า — หอคัมภีร์หลายแห่งต่างถือเศษสำเนาคนละบทและโต้เถียงกันว่าบทใดคือต้นฉบับก่อนอาจารย์ขึ้นสู่เบื้องบน", "layer": "PROVINCIAL_VEIL", "category": "LINEAGE", "anchorNodeIds": ["CITY_DH_JIUKU_CAPITAL"], "relatedPaths": ["TRANS_PRIMAL_VORTEX_MIRROR"], "relatedFigures": [], "secretGate": false, "defaultAccount": "FOLK_ORAL", "accounts": {"FOLK_ORAL": {"id": "FOLK_ORAL", "labelTh": "เรื่องเล่าชาวบ้าน · ปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน)", "credibilityBase": 46, "biasTh": "ชาวบ้านและนักเดินทางมักแต่งเติมปาฏิหาริย์และสลับชื่อเจ้าของเคล็ดวิชา", "summaryTh": "เรื่องเล่าตามโรงน้ำชาและท่าเรือกล่าวขานถึงปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน) ว่าเคยพลิกชะตาศึกสำคัญในถิ่นนี้"}, "COURT_CANON": {"id": "COURT_CANON", "labelTh": "จดหมายเหตุราชสำนัก · ปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน)", "credibilityBase": 62, "biasTh": "ราชสำนักบันทึกโดยเน้นผลต่อความมั่นคงด่านชายแดนและเสถียรภาพการปกครอง", "summaryTh": "บันทึกหอราชสำนักระบุที่มาของปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน) โดยเชื่อมโยงกับเหตุการณ์บ้านเมืองและการจัดระเบียบผู้ฝึกตน"}, "SECT_ORTHODOX": {"id": "SECT_ORTHODOX", "labelTh": "อรรถาธิบายหอคัมภีร์ · ปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน)", "credibilityBase": 74, "biasTh": "สำนักหลักให้ความสำคัญกับสายสืบทอดที่ตรวจสอบได้และข้อจำกัดตบะในโลกเบื้องล่าง", "summaryTh": "อาลักษณ์พเนจรที่รวบรวมบันทึกวิชาต่างสำนักข้ามสามชั่วคนก่อนบรรลุและข้ามม่านฟ้า — หอคัมภีร์หลายแห่งต่างถือเศษสำเนาคนละบทและโต้เถียงกันว่าบทใดคือต้นฉบับก่อนอาจารย์ขึ้นสู่เบื้องบน"}, "VERIFIED_CHRONICLE": {"id": "VERIFIED_CHRONICLE", "labelTh": "หลักฐานผู้ปฏิบัติจริง · ปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน)", "credibilityBase": 86, "biasTh": "พยานผู้ฝึกจริงยึดผลลัพธ์และต้นทุนที่วัดได้ ตัดเรื่องเล่าเกินจริงออก", "summaryTh": "ผู้ฝึกปฏิบัติยืนยันว่าปฐมบทวิถีกระจกสะท้อนหมื่นวิชา (เหนือตำนาน) ทำงานภายใต้กฎม่านฟ้าและสเกลตบะโลกเบื้องล่าง ต้องแลกด้วยเงื่อนไขและจังหวะจริง"}}},
     {"id": "FACT_V370_12_TRANS_DYNASTIC_MANDATE_WEAVER", "titleTh": "ปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน)", "era": "ยุควัฏจักรผลัดแผ่นดินสามราชวงศ์", "polityId": "POL_YUNHE", "regionId": "CENTRAL_HEARTLAND", "originType": "LOCAL_LOWER_HISTORY", "pathId": "TRANS_DYNASTIC_MANDATE_WEAVER", "summaryTh": "บัณฑิตสันโดษผู้รอดชีวิตจากการล่มสลายของสามอาณาจักรยุคหลังเทียนกู่ — ราชสำนักบางแห่งเกรงว่าผู้ฝึกวิถีนี้จะแทรกแซงการเมือง แต่บันทึกเดิมย้ำชัดว่าวิถีนี้เป็นเพียงการอ่านกระแสโลกและประคองผู้คนมิใช่การยึดครองบัลลังก์", "layer": "PROVINCIAL_VEIL", "category": "LINEAGE", "anchorNodeIds": ["CITY_YH_SHUANGJIANG"], "relatedPaths": ["TRANS_DYNASTIC_MANDATE_WEAVER"], "relatedFigures": [], "secretGate": false, "defaultAccount": "FOLK_ORAL", "accounts": {"FOLK_ORAL": {"id": "FOLK_ORAL", "labelTh": "เรื่องเล่าชาวบ้าน · ปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน)", "credibilityBase": 46, "biasTh": "ชาวบ้านและนักเดินทางมักแต่งเติมปาฏิหาริย์และสลับชื่อเจ้าของเคล็ดวิชา", "summaryTh": "เรื่องเล่าตามโรงน้ำชาและท่าเรือกล่าวขานถึงปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน) ว่าเคยพลิกชะตาศึกสำคัญในถิ่นนี้"}, "COURT_CANON": {"id": "COURT_CANON", "labelTh": "จดหมายเหตุราชสำนัก · ปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน)", "credibilityBase": 62, "biasTh": "ราชสำนักบันทึกโดยเน้นผลต่อความมั่นคงด่านชายแดนและเสถียรภาพการปกครอง", "summaryTh": "บันทึกหอราชสำนักระบุที่มาของปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน) โดยเชื่อมโยงกับเหตุการณ์บ้านเมืองและการจัดระเบียบผู้ฝึกตน"}, "SECT_ORTHODOX": {"id": "SECT_ORTHODOX", "labelTh": "อรรถาธิบายหอคัมภีร์ · ปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน)", "credibilityBase": 74, "biasTh": "สำนักหลักให้ความสำคัญกับสายสืบทอดที่ตรวจสอบได้และข้อจำกัดตบะในโลกเบื้องล่าง", "summaryTh": "บัณฑิตสันโดษผู้รอดชีวิตจากการล่มสลายของสามอาณาจักรยุคหลังเทียนกู่ — ราชสำนักบางแห่งเกรงว่าผู้ฝึกวิถีนี้จะแทรกแซงการเมือง แต่บันทึกเดิมย้ำชัดว่าวิถีนี้เป็นเพียงการอ่านกระแสโลกและประคองผู้คนมิใช่การยึดครองบัลลังก์"}, "VERIFIED_CHRONICLE": {"id": "VERIFIED_CHRONICLE", "labelTh": "หลักฐานผู้ปฏิบัติจริง · ปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน)", "credibilityBase": 86, "biasTh": "พยานผู้ฝึกจริงยึดผลลัพธ์และต้นทุนที่วัดได้ ตัดเรื่องเล่าเกินจริงออก", "summaryTh": "ผู้ฝึกปฏิบัติยืนยันว่าปฐมบทวิถีทอชะตาแผ่นดิน (เหนือตำนาน) ทำงานภายใต้กฎม่านฟ้าและสเกลตบะโลกเบื้องล่าง ต้องแลกด้วยเงื่อนไขและจังหวะจริง"}}},
+    {"id": "FACT_V3163_FALLEN_STAR_DEFIANCE", "titleTh": "ปฐมบทวิถีดาราคล้อยทวนชะตา (เหนือตำนาน)", "era": "มหาวิบัติปีที่ 10 แห่งป่าสาลี่เถ้าดารา", "polityId": "POL_YUNHE", "regionId": "CENTRAL_HEARTLAND", "originType": "LOCAL_LOWER_HISTORY", "pathId": "FALLEN_STAR_DEFIANCE", "summaryTh": "เจตจำนงที่หลอมรวมจากความสูญเสียและการทวนม่านฟ้าของฉู่หวั่งเซวียนและสหาย — เปิดเผยหลังมหาวิบัติปีที่ 10 ณ ป่าสาลี่เถ้าดารา", "layer": "PROVINCIAL_VEIL", "category": "LINEAGE", "anchorNodeIds": ["CITY_YH_SHUANGJIANG"], "relatedPaths": ["FALLEN_STAR_DEFIANCE"], "relatedFigures": [], "secretGate": false, "defaultAccount": "FOLK_ORAL", "accounts": {"FOLK_ORAL": {"id": "FOLK_ORAL", "labelTh": "เรื่องเล่าชาวบ้าน · ปฐมบทวิถีดาราคล้อยทวนชะตา", "credibilityBase": 46, "biasTh": "ชาวบ้านและนักเดินทางมักแต่งเติมปาฏิหาริย์และสลับชื่อเจ้าของเคล็ดวิชา", "summaryTh": "เรื่องเล่าตามโรงน้ำชาและท่าเรือกล่าวขานถึงแสงดาราคล้อยเหนือป่าสาลี่ที่เปลี่ยนชะตาศึกปีที่ 10"}, "COURT_CANON": {"id": "COURT_CANON", "labelTh": "จดหมายเหตุราชสำนัก · ปฐมบทวิถีดาราคล้อยทวนชะตา", "credibilityBase": 62, "biasTh": "ราชสำนักบันทึกโดยเน้นผลต่อความมั่นคงด่านชายแดนและเสถียรภาพการปกครอง", "summaryTh": "บันทึกหอราชสำนักระบุว่าวิถีดาราคล้อยทวนชะตาปรากฏขึ้นหลังเหตุการณ์ป่าสาลี่เถ้าดาราปีที่ 10"}, "SECT_ORTHODOX": {"id": "SECT_ORTHODOX", "labelTh": "อรรถาธิบายหอคัมภีร์ · ปฐมบทวิถีดาราคล้อยทวนชะตา", "credibilityBase": 74, "biasTh": "สำนักหลักให้ความสำคัญกับสายสืบทอดที่ตรวจสอบได้และข้อจำกัดตบะในโลกเบื้องล่าง", "summaryTh": "หอเจดีย์เก้าเต๋าบันทึกว่าวิถีดาราคล้อยทวนชะตาแบ่งเป็น 6 สายย่อยตามปณิธานของผู้รอดชีวิตและผู้สละชีพในศึกปีที่ 10"}, "VERIFIED_CHRONICLE": {"id": "VERIFIED_CHRONICLE", "labelTh": "หลักฐานผู้ปฏิบัติจริง · ปฐมบทวิถีดาราคล้อยทวนชะตา", "credibilityBase": 86, "biasTh": "พยานผู้ฝึกจริงยึดผลลัพธ์และต้นทุนที่วัดได้ ตัดเรื่องเล่าเกินจริงออก", "summaryTh": "ผู้ฝึกปฏิบัติยืนยันว่าวิถีดาราคล้อยทวนชะตายังคงอยู่ภายใต้กฎม่านฟ้าและสเกลตบะโลกเบื้องล่าง ต้องแลกด้วยแรงกดชีพจรและปณิธานจริง"}}},
     {
       id: 'FACT_01_SHUANGJIANG_BACKFLOW',
       storyId: 'STORY_01_SHUANGJIANG_FLOOD_LEDGER',
@@ -13004,10 +13058,10 @@
         },
         VERIFIED_CHRONICLE: {
           id: 'VERIFIED_CHRONICLE',
-          labelTh: 'บันทึกสั่งเสียของเจ้าสำนักรุ่นที่ 6 โม่ชางไห่',
+          labelTh: 'บันทึกสั่งเสียของเจ้าสำนักรุ่นที่ 6 เหวินกู่อวิ๋น',
           credibilityBase: 96,
           biasTh: 'พิสูจน์จากการเทียบจารึกป้ายบรรพชนรุ่นที่ 5–6 กับสมุดรายนามผู้สละชีพหน้าด่าน',
-          summaryTh: 'ตราประจำตำแหน่งที่แท้จริงคือ「ตราหินเทาไร้ลักษณ์」ซึ่งจำแลงได้ 24 รูปลักษณ์ ส่วนกระบี่ไม้ท้อเป็นเพียงไม้ฝึกซ้อมวัยเยาว์ที่เจ้าสำนักรุ่นที่ 6 โม่ชางไห่ แขวนไว้คู่กับเก้าอี้ว่างของศิษย์พี่ร่วมสาบานผู้สละชีพต้านศึกหน้าหุบเขา เพื่อให้เจ้าสำนักรุ่นที่ 7 จดจำทั้งอำนาจแห่งตราหินและคุณธรรมแห่งผู้เสียสละ'
+          summaryTh: 'ตราประจำตำแหน่งที่แท้จริงคือ「ตราหินเทาไร้ลักษณ์」ซึ่งจำแลงได้ 24 รูปลักษณ์ ส่วนกระบี่ไม้ท้อเป็นเพียงไม้ฝึกซ้อมวัยเยาว์ที่เจ้าสำนักรุ่นที่ 6 เหวินกู่อวิ๋น แขวนไว้คู่กับเก้าอี้ว่างของศิษย์พี่ร่วมสาบานผู้สละชีพต้านศึกหน้าหุบเขา เพื่อให้เจ้าสำนักรุ่นที่ 7 จดจำทั้งอำนาจแห่งตราหินและคุณธรรมแห่งผู้เสียสละ'
         }
       }
     },
@@ -15323,11 +15377,10 @@
       }
     }
 
-    if (eff.closedLoopStonesFromPool && getECO() && typeof getECO().ReceiveExternalStones === 'function') {
-      const poolAvail = (W.world && W.world.resourcePool && W.world.resourcePool.stones) || 0;
-      const amt = Math.min(poolAvail, Math.max(0, Math.round(eff.closedLoopStonesFromPool)));
+    if (eff.closedLoopStonesFromPool && getECO() && typeof getECO().earnFromPool === 'function') {
+      const amt = Math.max(0, Math.round(eff.closedLoopStonesFromPool));
       if (amt > 0) {
-        getECO().ReceiveExternalStones(W, amt, 'living_lore:' + storyDef.id);
+        getECO().earnFromPool(W, amt, 'living_lore:' + storyDef.id);
       }
     }
 
@@ -16155,8 +16208,11 @@
       // Cross-link to canonical v3.1.0 Living Lore facts[id]
       let loreFactId = null;
       if (X.LIVING_LORE && Array.isArray(X.LIVING_LORE.CANON_FACTS) && X.LIVING_LORE.CANON_FACTS.length) {
-        const cf = X.LIVING_LORE.CANON_FACTS[ev.loreFactIdx % X.LIVING_LORE.CANON_FACTS.length];
-        if (cf && cf.id) {
+        const baseFacts = X.LIVING_LORE.CANON_FACTS.filter(f => f && !String(f.id || '').startsWith('FACT_V370_'));
+        const factPool = baseFacts.length ? baseFacts : X.LIVING_LORE.CANON_FACTS;
+        const cf = factPool[ev.loreFactIdx % factPool.length];
+        const allowSecret = !cf || !cf.secretGate || (ev.impact === 'MYTHIC' && day >= 90);
+        if (cf && cf.id && allowSecret) {
           if (typeof X.LIVING_LORE.ensureWorldState === 'function') X.LIVING_LORE.ensureWorldState(W);
           if (g.COG && typeof g.COG.learnLoreFact === 'function') {
             g.COG.learnLoreFact(W, npc, cf.id, {
@@ -16490,6 +16546,7 @@
             s.nameTh = newName;
             s.majorPath = newPath;
             s.style = ['เป็นธรรม', 'ทะนง', 'ใฝ่สงบ', 'ก้าวร้าว', 'โลภ'][detHash360(sk + ':rstyle') % 5];
+            s.collapsed = false;
             r.collapsed = false;
             r.collapsedDay = null;
             r.inCrisis = false;
@@ -16515,8 +16572,8 @@
         for (const p of (r.prodigies || [])) if (p) allMembers.push(p);
 
         const _calLs = (g.SIM && g.SIM.calendar) ? g.SIM.calendar(W.t || 0) : null;
-        const _mFestLs = (_calLs && X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.DEFS) ? X.ANNUAL_FESTIVALS.DEFS.find(df => df.month === _calLs.month) : null;
-        const _mGfLs = (_calLs && X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.DEFS) ? X.GRAND_FESTIVALS.DEFS.find(gf => gf.month === _calLs.month && _calLs.year >= gf.firstYear && ((_calLs.year - gf.firstYear) % gf.cycleYears === 0)) : null;
+        const _mFestLs = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive) ? X.ANNUAL_FESTIVALS.getActive(W, _calLs) : null;
+        const _mGfLs = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive) ? X.GRAND_FESTIVALS.getActive(W, _calLs) : null;
         const _lsCultMult = ((_mFestLs && _mFestLs.cultRateMult) || 1) * ((_mGfLs && _mGfLs.cultRateMult) || 1);
         const _lsBtAdd = ((_mFestLs && _mFestLs.btBonus) || 0) + ((_mGfLs && _mGfLs.btBonus) || 0);
 
@@ -16658,6 +16715,7 @@
 
         // Collapse condition when living roster & morale crumble
         if ((!r.leader && r.elders.length === 0) || (s.power <= 0.42 && r.morale <= 22 && detUnit360(sk + ':col') < 0.35)) {
+          s.collapsed = true;
           r.collapsed = true;
           r.collapsedDay = day;
           ls.fallenHistory.push({ id: s.id, nameTh: s.nameTh, day, dynastyGen: r.dynastyGen || 1, peakPower: r.peakPower || s.power });
@@ -16670,8 +16728,8 @@
       // 2. Autonomous Inter-Sect Clash (power driven by living NPCs, never fixed!)
       const activeOrgs = orgs.filter(s => s && s.livingRoster && !s.livingRoster.collapsed && s.livingRoster.leader);
       const _calClash = (g.SIM && g.SIM.calendar) ? g.SIM.calendar(W.t || 0) : null;
-      const festLs = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive ? X.ANNUAL_FESTIVALS.getActive(W, _calClash) : null) || (_calClash && X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.DEFS ? X.ANNUAL_FESTIVALS.DEFS.find(df => df.month === _calClash.month) : null);
-      const gfLs = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive ? X.GRAND_FESTIVALS.getActive(W, _calClash) : null) || (_calClash && X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.DEFS ? X.GRAND_FESTIVALS.DEFS.find(gf => gf.month === _calClash.month && _calClash.year >= gf.firstYear && ((_calClash.year - gf.firstYear) % gf.cycleYears === 0)) : null);
+      const festLs = (X.ANNUAL_FESTIVALS && X.ANNUAL_FESTIVALS.getActive) ? X.ANNUAL_FESTIVALS.getActive(W, _calClash) : null;
+      const gfLs = (X.GRAND_FESTIVALS && X.GRAND_FESTIVALS.getActive) ? X.GRAND_FESTIVALS.getActive(W, _calClash) : null;
       const clashMultTot = (festLs && festLs.clashMult ? festLs.clashMult : 1) * (gfLs && gfLs.clashMult ? gfLs.clashMult : 1);
       if (activeOrgs.length >= 2 && detUnit360(seed + ':clash_trig:' + monthIdx) < 0.42 * clashMultTot) {
         const aggPool = activeOrgs.filter(s => s.style === 'ก้าวร้าว' || s.livingRoster.leader.ambition >= 62);
@@ -18170,8 +18228,10 @@
       const pl = this.ensure(W);
       const id = 'PL_CTR_' + (pl.seq++);
       const day = W.day || 0;
-      const route = (spec.originCityId && spec.destCityId && X.planContinentalRoute)
-        ? X.planContinentalRoute(W, spec.originCityId, spec.destCityId)
+      const topo = W.world && W.world.continent && W.world.continent.topology;
+      const destNode = topo && topo.nodes && spec.destCityId ? topo.nodes[spec.destCityId] : null;
+      const route = (spec.originCityId && destNode && X.planContinentalRoute)
+        ? X.planContinentalRoute(W, topo, destNode, spec.originCityId)
         : null;
       const travelDays = route && route.days ? Math.max(2, Math.round(route.days)) : (spec.travelDays || 5);
       const ctr = {
@@ -18896,7 +18956,7 @@
             if (stayedDays >= 180 && (p.claims || []).some(c => !c.renounced)) {
               this.evaluateExiledHeirReturn(W, p.id);
             } else if (p.clanVisibility === 'SECRET' && stayedDays >= 240 && ((npc.cult && npc.cult.stage >= 4) || detUnit390(seed + ':rev:' + month + ':' + p.id) < 0.18)) {
-              this.revealPersonSecret(W, p.id, 'เปิดเผยชาติกำเนิดหลังบำเพ็ญเพียรร่วมกับศิษย์สำนัก');
+              this.revealPersonSecret(W, p.id, 'CLAN_AND_CLAIM', [], 'เปิดเผยชาติกำเนิดหลังบำเพ็ญเพียรร่วมกับศิษย์สำนัก', true);
             }
           } else if (p.ownerType === 'EXILED' && p.durableHcSnapshot && detUnit390(seed + ':reent:' + month + ':' + p.id) < 0.15) {
             const sectPop = W.npcs ? W.npcs.filter(n => n && !n.dead).length : 0;

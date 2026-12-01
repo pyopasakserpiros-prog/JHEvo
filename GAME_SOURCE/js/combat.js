@@ -202,6 +202,7 @@
   };
   C.enter = (W, f, id) => {
     const u = C.unit(W, id); if (!u) return;
+    u.hidden = false;
     if (W && Array.isArray(W.fights)) {
       for (const oldF of W.fights) {
         if (!oldF || oldF.id === (f && f.id) || oldF.over) continue;
@@ -210,7 +211,10 @@
         if (inA || inB) {
           if (inA) oldF.A = oldF.A.filter(x => x !== id);
           if (inB) oldF.B = oldF.B.filter(x => x !== id);
-          if (!oldF.A.length || !oldF.B.length) oldF.over = true;
+          if (!oldF.A.length || !oldF.B.length) {
+            if (C.conclude) C.conclude(W, oldF);
+            else oldF.over = true;
+          }
         }
       }
     }
@@ -1867,7 +1871,9 @@
       const eInter = g.ELEM.resolveCombatInteraction(a, d, o.skill || { element: atkElem });
       if (eInter && Number.isFinite(eInter.totalDamageMult)) effSynMult = eInter.totalDamageMult;
     }
-    let frac = 0.2 * (A0 / (A0 + 0.8 * Math.max(0, D))) * (o.M || 1) * (effSynMult || 1) * (tb ? tb.dmgMult : 1) * (tac ? tac.dmgMult : 1) * resRiderMult * kwMult * (1 - kwMit) * (0.85 + W.rng.next() * 0.3);
+    const strikeDenom = Math.max(1, A0 + 0.8 * Math.max(0, D));
+    let frac = 0.2 * (A0 / strikeDenom) * (o.M || 1) * (effSynMult || 1) * (tb ? tb.dmgMult : 1) * (tac ? tac.dmgMult : 1) * resRiderMult * kwMult * (1 - kwMit) * (0.85 + W.rng.next() * 0.3);
+    if (!Number.isFinite(frac) || frac < 0) frac = 0;
     if (crit) frac *= ((sa.critDmg || 150) + (o.critDmgAdd || 0) + (tb ? tb.critDmgAdd : 0) + critOverflowBonus) / 100;
     if (a.isGateBeast) {
       if (a.fourSymbol === 'WHITE_TIGER' || a.bloodlineTrait === 'WHITE_TIGER') frac *= 1.35;
@@ -3301,9 +3307,17 @@
       const dx = d.x - a.x, dy = d.y - a.y, dist = Math.hypot(dx, dy);
       if (dist > 1.2) {
         const destX = d.x - (dx / dist) * 0.9, destY = d.y - (dy / dist) * 0.9;
-        const proj = mSpec.ignoresObstacles
-          ? { x: +destX.toFixed(2), y: +destY.toFixed(2) }
-          : C.projectSafePosition(W, a.x, a.y, destX, destY);
+        let proj;
+        if (mSpec.ignoresObstacles) {
+          if (W && W.map && MAP.blocked && MAP.blocked(W.map, destX, destY)) {
+            const nf = MAP.nearestFree ? MAP.nearestFree(W.map, destX, destY) : null;
+            proj = nf ? { x: nf.x + 0.5, y: nf.y + 0.5 } : C.projectSafePosition(W, a.x, a.y, destX, destY);
+          } else {
+            proj = { x: +destX.toFixed(2), y: +destY.toFixed(2) };
+          }
+        } else {
+          proj = C.projectSafePosition(W, a.x, a.y, destX, destY);
+        }
         a.x = proj.x; a.y = proj.y;
       }
       const dTac = C.ensureUnitTac(d);
@@ -4184,7 +4198,8 @@
         const u = C.unit(W, id);
         if (u && (u.isSummon || u.isWeaponAvatar || u.isFounderPhantom) && C.alive(u)) C.foeStep(W, u);
       });
-      const a = f.A.map(i => C.unit(W, i)).filter(C.alive), b = f.B.map(i => C.unit(W, i)).filter(C.alive);
+      const activeAlive = u => C.alive(u) && !u.away;
+      const a = f.A.map(i => C.unit(W, i)).filter(activeAlive), b = f.B.map(i => C.unit(W, i)).filter(activeAlive);
       if (f.kind === 'raid' && !f._founderPhantomInvoked && ((fTac && fTac.breachTicks >= 12) || a.length <= Math.max(1, Math.floor(f.A.length * 0.55))) && W.sect && W.sect.ancestralPavilion && (W.sect.ancestralPavilion.incensePoints || 0) >= 50) {
         f._founderPhantomInvoked = true;
         if (C.invokeAncestralPhantom) C.invokeAncestralPhantom(W, f, { quiet: false });
@@ -5349,6 +5364,10 @@
     try {
       if (spec.stripArmorBuff || spec.stripTargetBuff) {
         ST.clearStatus(t, x => x.k === 'guardUp' || (SKs().STATUS[x.k] && SKs().STATUS[x.k].isBuff));
+        if (Array.isArray(t.buffs)) {
+          t.buffs = t.buffs.filter(b => !b || b.kind === 'debuff' || b.kind === 'food');
+          if (ST.dirtyStatus) ST.dirtyStatus(t);
+        }
       }
       if (spec.shieldBreakRatio) {
         const sh = shieldOf(t);
@@ -5479,7 +5498,9 @@
     const ST = STs();
     const tNow = (W && W.t != null) ? W.t : (ST.now || 0);
     const spec = COMPOSABLE_ENGINE.ACUPOINT_STRIKES[pointId] || COMPOSABLE_ENGINE.ACUPOINT_STRIKES.QI_BLOCK_POINT;
-    const sameSide = f && caster && C.sideOf && C.sideOf(f, caster.id) === C.sideOf(f, target.id);
+    const sideC = f && caster && C.sideOf ? C.sideOf(f, caster.id) : null;
+    const sideT = f && C.sideOf ? C.sideOf(f, target.id) : null;
+    const sameSide = Boolean(sideC && sideT && sideC === sideT);
     if ((spec.id === 'BLOOD_HALTING_POINT' || spec.id === 'BLOOD_HALT') && sameSide) {
       ST.clearStatus(target, x => x.k === 'bleed' || x.k === 'poison');
       const hm = C.hpMax(target);
@@ -5946,6 +5967,10 @@
         if (t && C.alive(t)) {
           ST.addStatus(t, 'entropyDecay', 14, { per: 0.022, src: a.id }, tNow);
           ST.clearStatus(t, x => SKs().STATUS[x.k] && SKs().STATUS[x.k].isBuff);
+          if (Array.isArray(t.buffs)) {
+            t.buffs = t.buffs.filter(b => !b || b.kind === 'debuff' || b.kind === 'food');
+            if (ST.dirtyStatus) ST.dirtyStatus(t);
+          }
           const sa = ST.get(a);
           const rawCh = Math.min(Math.max(10, Math.round(Math.max(sa.atk || 45, sa.matk || 45) * 0.38)), Math.max(14, Math.round((t ? C.stageRefHp(t) : 200) * 0.22)));
           const chDmg = Math.min(rawCh, Math.max(12, Math.round(C.stageRefHp(t) * 0.22)));
@@ -6633,13 +6658,20 @@
 
     // 4. Status Transmute (Steal Buff / Extend Debuff / Absorb DoT to Shield)
     const stAction = p.statusTransmute || comp.action;
-    if (stAction === 'STEAL_BUFF' && Array.isArray(t.sx)) {
-        const stolen = t.sx.find(x => x && x.until > W.t && SKs().STATUS[x.k] && SKs().STATUS[x.k].isBuff);
-        if (stolen) {
-          ST.clearStatus(t, x => x.k === stolen.k);
-          ST.applyNamedBuff(a, stolen.k, 20, W.t, { casterId: a.id });
+    if (stAction === 'STEAL_BUFF') {
+        const stolenSx = Array.isArray(t.sx) ? t.sx.find(x => x && x.until > W.t && SKs().STATUS[x.k] && SKs().STATUS[x.k].isBuff) : null;
+        const stolenBf = (!stolenSx && Array.isArray(t.buffs)) ? t.buffs.find(b => b && b.until > W.t && b.kind !== 'debuff' && b.kind !== 'food') : null;
+        const stolenKey = stolenSx ? stolenSx.k : (stolenBf ? stolenBf.id : null);
+        if (stolenKey) {
+          if (ST.clearStatus) ST.clearStatus(t, x => x.k === stolenKey);
+          if (Array.isArray(t.buffs)) {
+            t.buffs = t.buffs.filter(b => b && b.id !== stolenKey);
+            if (ST.dirtyStatus) ST.dirtyStatus(t);
+          }
+          ST.applyNamedBuff(a, stolenKey, 20, W.t, { casterId: a.id });
           ST.addStatus(t, 'exposed', 12, null, W.t);
-          a.fx = { t: W.t, text: '🔄 ช่วงชิงบัฟ「' + (SKs().STATUS[stolen.k]?.nameTh || stolen.k) + '」' };
+          const stolenLabel = (SKs().STATUS[stolenKey]?.nameTh) || (ST.BUFF_CATALOG && ST.BUFF_CATALOG[stolenKey]?.name) || stolenKey;
+          a.fx = { t: W.t, text: '🔄 ช่วงชิงบัฟ「' + stolenLabel + '」' };
         }
     } else if (stAction === 'EXTEND_DEBUFF' && Array.isArray(t.sx)) {
       for (const x of t.sx) {
@@ -8146,9 +8178,9 @@
 
   const _origConcludeEp = C.conclude;
   C.conclude = (W, f) => {
-    const alreadyDone = Boolean(f && f._tac && f._tac.concluded);
+    const alreadyDone = Boolean(f && f.tac && f.tac.concluded);
     const res = _origConcludeEp(W, f);
-    if (!alreadyDone && f && f._tac && f._tac.concluded && g.CULT && g.CULT.EPITHETS && g.CULT.EPITHETS.onCombatConclude) {
+    if (!alreadyDone && f && f.tac && f.tac.concluded && g.CULT && g.CULT.EPITHETS && g.CULT.EPITHETS.onCombatConclude) {
       g.CULT.EPITHETS.onCombatConclude(W, f);
     }
     return res;
@@ -8799,17 +8831,6 @@
         C.processTranscendentWeaponStrike(W, f, a, receiver);
       }
     }
-    if (C.runLegendaryDaoProc && g.CULT && g.CULT.LEGENDARY_DAO) {
-      const sideA = (f.A || []).includes(a.id);
-      const alliesA = (sideA ? f.A : f.B || []).map(id => C.unit(W, id)).filter(Boolean);
-      const foesA = (sideA ? f.B : f.A || []).map(id => C.unit(W, id)).filter(Boolean);
-      if (a && a.cult && g.CULT.LEGENDARY_DAO.PROVENANCE[a.cult.path]) {
-        C.runLegendaryDaoProc(W, f, a, receiver, alliesA, foesA, 'hit', result.dmg || 0);
-      }
-      if (receiver && C.alive(receiver) && receiver.cult && g.CULT.LEGENDARY_DAO.PROVENANCE[receiver.cult.path]) {
-        C.runLegendaryDaoProc(W, f, receiver, a, foesA, alliesA, 'struck', result.dmg || 0);
-      }
-    }
     return result;
   };
 
@@ -9130,7 +9151,7 @@
   };
 
   function buildFallenSnapshot(W, f, killer, victim) {
-    const CULT = g.CULT, ST = g.STATS, SK = g.SKILLS;
+    const CULT = g.CULT, ST = g.STATS, SK = g.SK;
     const kind = (victim.wild || victim.kind === 'beast' || victim.kind === 'boss') ? 'BEAST' : 'NPC';
     const nameTh = (victim.h && victim.h.name && (victim.h.name.full || victim.h.name.given)) || victim.nameTh || victim.name || 'ผู้ล่วงลับ';
     const tier = (kind === 'NPC' && victim.h && CULT && CULT.equivalentStage)
@@ -9482,7 +9503,7 @@
       }
       if (!u.dead) {
         const curHp = u.hp != null ? u.hp : (u.h.state && u.h.state.hp);
-        const maxHp = u.hpMax || (u._hpMaxCache && u._hpMaxCache.v) || 100;
+        const maxHp = u.hpMax || (C.hpMax ? C.hpMax(u) : 100);
         if (curHp != null && curHp < maxHp * 0.10) {
           NECRO.ensure(u).nearDeathDay = W.day || 0;
         }
@@ -9709,7 +9730,7 @@
 
       if (p === PATHS.CORPSE) {
         const st = NECRO.ensure(n);
-        const isJade = NECRO.role(n) === 'JADE';
+        const isJade = NECRO.role(n) === 'SINGLE';
         for (const th of st.thralls.slice()) {
           th.integrity = (th.integrity || 100) - (isJade ? 1 : 2);
           if (th.integrity < 60 && n.inv && (n.inv.stones || 0) >= 6) {

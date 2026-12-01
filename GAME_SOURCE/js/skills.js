@@ -128,9 +128,9 @@
     meridianRupture: { nameTh: 'ชีพจรฉีกขาดหลังระเบิดปราณ', icon: '💔', pmods: { atk: -.20, matk: -.20, def: -.15 }, mods: { cast: -20, move: -20 }, tags: ['#ACUPOINT'] },
     cryoMirror: { nameTh: 'กระจกหิมะสะท้อนหมื่นลี้', icon: '🪞', isBuff: true, pmods: { mdef: .25, def: .20 }, tags: ['#ICE', '#METAL', '#SHIELD'] },
     phoenixCovenant: { nameTh: 'พันธะสุริยันอมตะคืนชีพ', icon: '🐦‍🔥', isBuff: true, pmods: { atk: .15, matk: .15, hp: .12 }, tags: ['#FIRE', '#YANG', '#SAMSARA'] },
-    asuraBloodFrenzy: { nameTh: 'โลหิตมารคลั่งชีพ', icon: '👹', isBuff: true, pmods: { atk: .50, matk: .50, def: -.10 }, mods: { crit: 12, critDmg: 25 }, tags: ['#BLOOD', '#DEMON'] },
-    meridianOverdrive: { nameTh: 'ระเบิดชีพจรทะลวงขีดจำกัด', icon: '⚡', isBuff: true, pmods: { atk: 1.0, matk: 1.0 }, mods: { move: 100, cast: 100, crit: 20 }, tags: ['#ACUPOINT'] },
-    finalStandImmortal: { nameTh: 'ปราการอมตะเฮือกสุดท้าย', icon: '🛡️', isBuff: true, pmods: { def: .80, mdef: .80 }, tags: ['#SHIELD'] },
+    asuraBloodFrenzy: { nameTh: 'โลหิตมารคลั่งชีพ', icon: '👹', isBuff: true, pmods: { atk: .24, matk: .18, def: -.06 }, mods: { crit: 12, critDmg: 28, pen: 14 }, tags: ['#BLOOD', '#DEMON'] },
+    meridianOverdrive: { nameTh: 'ระเบิดชีพจรทะลวงขีดจำกัด', icon: '⚡', isBuff: true, pmods: { atk: .30, matk: .30, def: .20, mdef: .20 }, mods: { move: 22, cast: 28, pen: 18, crit: 10 }, tags: ['#ACUPOINT'] },
+    finalStandImmortal: { nameTh: 'ปราการอมตะเฮือกสุดท้าย', icon: '🛡️', isBuff: true, pmods: { def: .32, mdef: .32, hp: .15 }, tags: ['#SHIELD'] },
     totemBlessing: { nameTh: 'พรเสาวิญญาณบรรพชน', icon: '🗿', isBuff: true, pmods: { atk: .12, matk: .12, def: .12, mdef: .12 }, mods: { acc: 10, cast: 10 }, tags: ['#ASTRAL'] },
     beastSpiritPossessed: { nameTh: 'สถิตร่างรวมวิญญาณอสูร', icon: '🐉', isBuff: true, pmods: { atk: .24, matk: .20, def: .22, mdef: .20 }, mods: { move: 28, crit: 10, pen: 12 }, tags: ['#SUMMON'] },
     massGuard: { nameTh: 'มวลเกราะดูดซับแรง', icon: '🪐', isBuff: true, pmods: { def: .24, mdef: .18, hp: .10 }, tags: ['#EARTH', '#SHIELD'] },
@@ -151,16 +151,16 @@
     contractDefault: { nameTh: 'ผิดนัดพันธสัญญาสวรรค์', icon: '⚖️', pmods: { def: -.20, mdef: -.20, atk: -.12 }, tags: ['#SEAL'] },
     voidRiftTear: { nameTh: 'แผลฉีกรอยแยกมิติ', icon: '🌀', dot: true, pmods: { def: -.22, mdef: -.22 }, tags: ['#ASTRAL'] },
     entropyDecay: { nameTh: 'ปราณโกลาหลกัดกร่อนธาตุ', icon: '🌌', dot: true, pmods: { def: -.18, mdef: -.24 }, tags: ['#ASTRAL'] },
-    divineResonance: { nameTh: 'การสั่นพ้องเทวะ', icon: '🏛️', isBuff: true, pmods: { atk: .18, matk: .18, def: .12, mdef: .15 }, fmods: { pen: 30 }, tags: ['#BUFF'] },
-    shadowClone: { nameTh: 'ร่างแยกเงามายา', icon: '👥', isBuff: true, pmods: { eva: .22 }, fmods: { crit: 12 }, tags: ['#BUFF'] },
+    divineResonance: { nameTh: 'การสั่นพ้องเทวะ', icon: '🏛️', isBuff: true, pmods: { atk: .18, matk: .18, def: .12, mdef: .15 }, mods: { pen: 30 }, tags: ['#BUFF'] },
+    shadowClone: { nameTh: 'ร่างแยกเงามายา', icon: '👥', isBuff: true, pmods: { eva: .22 }, mods: { crit: 12 }, tags: ['#BUFF'] },
     astralShield: { nameTh: 'เกราะแรงกดดาราคล้อย', icon: '🌌', isBuff: true, pmods: { def: .20, mdef: .22, atk: .10 }, mods: { pen: 10 }, tags: ['#ASTRAL', '#SHIELD'] },
     bloodFury: { nameTh: 'เปลวโลหิตทวงฟ้า', icon: '🔥', isBuff: true, pmods: { atk: .24, def: -.06 }, mods: { crit: 12, critDmg: 22, pen: 14 }, tags: ['#BLOOD', '#PHYSICAL'] },
     pacify: { nameTh: 'สงบจิตสังหาร', icon: '🌸', pmods: { atk: -.18, matk: -.18 }, mods: { crit: -12 }, tags: ['#CONTROL', '#WOOD'] },
     substitutionReady: { nameTh: 'สลับร่างท่อนไม้', icon: '🪵', isBuff: true, pmods: { eva: .16, def: .12 }, tags: ['#BUFF'] },
     vowBacklash: { nameTh: 'ของเข้าตัว·ผิดสัจจะ', icon: '💔', pmods: { def: -.35, mdef: -.30 }, tags: ['#SEAL'] },
     boneArmor: { nameTh: 'เกราะกระดูกวิญญาณ', icon: '🦴', isBuff: true, shield: true, pmods: { def: .25, mdef: .14 }, tags: ['#SHIELD', '#BUFF'] },
-    parryCounter: { nameTh: 'ปัดป้องสะท้อนคม', icon: '⚔️', isBuff: true, pmods: { atk: .16, def: .18 }, fmods: { crit: 18, pen: 16 }, tags: ['#BUFF'] },
-    sanityStrain: { nameTh: 'จิตใจปั่นป่วนนอกมิติ', icon: '👁️‍🗨️', isBuff: true, pmods: { matk: .36, def: -.12 }, fmods: { pen: 24, crit: 14 }, tags: ['#BUFF'] },
+    parryCounter: { nameTh: 'ปัดป้องสะท้อนคม', icon: '⚔️', isBuff: true, pmods: { atk: .16, def: .18 }, mods: { crit: 18, pen: 16 }, tags: ['#BUFF'] },
+    sanityStrain: { nameTh: 'จิตใจปั่นป่วนนอกมิติ', icon: '👁️‍🗨️', isBuff: true, pmods: { matk: .36, def: -.12 }, mods: { pen: 24, crit: 14 }, tags: ['#BUFF'] },
     taunted: { nameTh: 'ถูกยั่วยุ', icon: '💢', tags: ['#CONTROL'] },
     ashenToxin: { nameTh: 'พิษเถ้าถ่านผลาญชีพ', icon: '⚱️', dot: true, pmods: { mdef: -.12 }, tags: ['#FIRE', '#POISON'] },
     radiationBurn: { nameTh: 'เพลิงสุริยะแผดเผา', icon: '☀️', dot: true, pmods: { hp: -.10, mdef: -.15 }, tags: ['#FIRE', '#ASTRAL'] },
@@ -2200,7 +2200,8 @@
     ARENA_GLORY: 'sig_imperial_eight_gates_banner',
     CORPSE_SOVEREIGN: 'sig_myriad_puppet_barrage',
     WRAITH_GRIEVANCE: 'sig_nether_grave_soul_eruption',
-    DEATHLESS_CADAVER: 'sig_blood_lotus_apocalypse'
+    DEATHLESS_CADAVER: 'sig_blood_lotus_apocalypse',
+    FALLEN_STAR_DEFIANCE: 'sig_meteor_sword_rain'
   });
 
   SK.TECH_TO_SIGNATURE_VFX = {
@@ -5705,7 +5706,7 @@
     const move = moveOpt && (tech.moveDefs || []).find(m => m.id === moveOpt.id);
     if (move && (move.fxKind || move.legendary || move.signatureVfx)) return null;
     if (SK.TECH_TO_T4_VFX[id]) return SK.TECH_TO_T4_VFX[id];
-    if (tech.path && (tech.path.startsWith('LEG_') || tech.path.startsWith('TRANS_') || tech.path === 'CORPSE_SOVEREIGN' || tech.path === 'WRAITH_GRIEVANCE' || tech.path === 'DEATHLESS_CADAVER' || String(id).startsWith('TECH_NECRO_UNI_'))) { const _tv = SK._pickThematicDaoVfx && SK._pickThematicDaoVfx(SK.TECH_TO_T4_VFX, tech, id); if (_tv) return _tv; }
+    if (tech.path && (tech.path.startsWith('LEG_') || tech.path.startsWith('TRANS_') || tech.path === 'FALLEN_STAR_DEFIANCE' || tech.path === 'CORPSE_SOVEREIGN' || tech.path === 'WRAITH_GRIEVANCE' || tech.path === 'DEATHLESS_CADAVER' || String(id).startsWith('TECH_NECRO_UNI_'))) { const _tv = SK._pickThematicDaoVfx && SK._pickThematicDaoVfx(SK.TECH_TO_T4_VFX, tech, id); if (_tv) return _tv; }
     return ((tech.cat === 'QI_MANTRA' || tech.cat === 'BODY_MANTRA' || tech.cat === 'FAITH_MANTRA') ? (tech.cat === 'BODY_MANTRA' ? 't4_tactical_shield_wall' : tech.cat === 'FAITH_MANTRA' ? 't4_five_element_flags' : 't4_bagua_trigram_ring') : null);
   };
 
@@ -6886,7 +6887,7 @@
     const move = moveOpt && (tech.moveDefs || []).find(m => m.id === moveOpt.id);
     if (move && (move.fxKind || move.legendary || move.signatureVfx)) return null;
     if (SK.TECH_TO_T2_VFX && SK.TECH_TO_T2_VFX[id]) return SK.TECH_TO_T2_VFX[id];
-    if (tech && tech.path && (tech.path.startsWith('LEG_') || tech.path.startsWith('TRANS_') || tech.path === 'CORPSE_SOVEREIGN' || tech.path === 'WRAITH_GRIEVANCE' || tech.path === 'DEATHLESS_CADAVER' || String(id).startsWith('TECH_NECRO_UNI_'))) { const _tv = SK._pickThematicDaoVfx && SK._pickThematicDaoVfx(SK.TECH_TO_T2_VFX, tech, id); if (_tv) return _tv; }
+    if (tech && tech.path && (tech.path.startsWith('LEG_') || tech.path.startsWith('TRANS_') || tech.path === 'FALLEN_STAR_DEFIANCE' || tech.path === 'CORPSE_SOVEREIGN' || tech.path === 'WRAITH_GRIEVANCE' || tech.path === 'DEATHLESS_CADAVER' || String(id).startsWith('TECH_NECRO_UNI_'))) { const _tv = SK._pickThematicDaoVfx && SK._pickThematicDaoVfx(SK.TECH_TO_T2_VFX, tech, id); if (_tv) return _tv; }
     return SK.TECH_TO_T2_VFX[id] || ((tech.cat === 'QI_MANTRA' || tech.cat === 'BODY_MANTRA' || tech.cat === 'FAITH_MANTRA') ? (tech.cat === 'BODY_MANTRA' ? 't2_heavy_shoulder_ram' : tech.cat === 'FAITH_MANTRA' ? 't2_incense_prayer_wisp' : 't2_golden_shield_glint') : null);
   };
 

@@ -35,13 +35,13 @@ console.log('=== JS2 Deep Round B — Rift-Shard Realms #10–#13 & Secret Sub-P
   party[1].folkTraitId = 'TR_FOLK_SCALE_WALKER';
 
   // #10 Tiangu Folded Treasury
-  const armoryBefore = (W.sect.armory || []).length;
+  const armoryBefore = (W.sect.gear || []).length;
   const ex10 = EXPLORE.departRiftShard(W, party, { realmId: 'TIANGU_FOLDED_TREASURY' });
   assert(ex10 && ex10.kind === 'rift_shard' && ex10.realmId === 'TIANGU_FOLDED_TREASURY');
   const res10 = EXPLORE.resolveRiftShard(W, ex10, party);
   assert(res10.won, 'Party must clear Shard #10 Tiangu Folded Treasury');
   assert(res10.stonesEarned > 0, 'Shard #10 must earn real spirit stones');
-  assert((W.sect.armory || []).length > armoryBefore, 'Shard #10 must add procedural gear to sect armory');
+  assert((W.sect.gear || []).length > armoryBefore, 'Shard #10 must add procedural gear to sect gear');
   assert(ws.discoveredRelicEchoes.includes('REL_ECHO_BREATH_JADE'), 'Shard #10 must discover Breath Jade echo');
 
   // #11 Sky-Fall Sorting Yard

@@ -13,6 +13,7 @@ M.retrainingTarget=(n,key)=>{
 };
 M.retrainingQuote=(W,n,key,opts)=>{
  opts=opts||{};const target=M.retrainingTarget(n,key);if(!target.ok)return target;
+ if(CULT.isPathUnlocked&&!CULT.isPathUnlocked(target.knowledge.path,W))return {ok:false,reason:'วิถีนี้ยังไม่เปิดเผยในยุคสมัยปัจจุบัน'};
  if(n.dead||n.away||n.exiled||n.act&&n.act.id==='fight')return {ok:false,reason:'ต้องปลอดภัยและอยู่ในสำนักก่อน'};
  if(W.day<(n.retrainUntil||0))return {ok:false,reason:'พักปรับฐานวิถีถึงวันที่ '+n.retrainUntil,cooldownUntil:n.retrainUntil};
  const id=target.knowledge.id,ownedCrystal=(n.inv&&n.inv.crystals&&n.inv.crystals[key]||0)>0,ownedManual=(n.inv&&n.inv.subManuals||[]).includes(id),sectManual=(W.sect.subLibrary||[]).includes(id)&&SECT.canLearnTier(W,n)>=target.knowledge.tier;
@@ -80,7 +81,7 @@ M.evaluateRetraining=(W,n,key)=>{
  const structure=M.retrainingTarget(n,key),quote=M.retrainingQuote(W,n,key),base={targetKey:key,accessible:quote.ok,action:'retain',score:-Infinity,reasons:[]};
  if(!structure.ok)return Object.assign(base,{reason:structure.reason,reasons:[structure.reason]});
  if(!quote.ok)return Object.assign(base,{reason:quote.reason,reasons:[quote.reason]});
- const k=structure.knowledge,profile=M.PROFILES[k.id],current=M.PROFILES[n.cult.sub],preferred=profile?profile[3]:M.PATHS[k.path].weapons,oldPreferred=current?current[3]:M.PATHS[n.cult.path].weapons;
+ const k=structure.knowledge,profile=M.PROFILES[k.id],current=M.PROFILES[n.cult.sub],preferred=profile?profile[3]:((M.PATHS[k.path]&&M.PATHS[k.path].weapons)||['SWORD']),oldPreferred=current?current[3]:((M.PATHS[n.cult.path]&&M.PATHS[n.cult.path].weapons)||['SWORD']);
  const targetSkill=Math.max(...preferred.map(type=>M.weaponSkill(n,type))),currentSkill=Math.max(...oldPreferred.map(type=>M.weaponSkill(n,type))),ambition=HC.eff(n,'personality.ambition'),caution=HC.eff(n,'personality.caution'),rational=HC.eff(n,'personality.rationality'),curiosity=HC.eff(n,'personality.curiosity'),pride=HC.eff(n,'personality.pride'),honorLegacy=HC.eff(n,'values.honorLegacy'),loyalty=HC.eff(n,'personality.loyalty'),martialPeak=HC.eff(n,'values.martialPeak');
  const isSubOk=(t,subId)=>CULT.isSubCompatible?CULT.isSubCompatible(t,subId,false):(!t.sub||t.sub===subId);
  const oldActive=M.activeTechs(n).map(CULT.tech).filter(Boolean),lost=oldActive.filter(t=>t.path!=='ANY'&&t.path!==k.path||!isSubOk(t,k.id)),compatible=oldActive.filter(t=>(t.path==='ANY'||t.path===k.path)&&isSubOk(t,k.id));

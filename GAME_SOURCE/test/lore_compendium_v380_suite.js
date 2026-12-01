@@ -32,7 +32,7 @@ console.log('=== JS2 v3.8.0 — Master Lore Compendium & Dedicated Era Lore Wind
     assert(e.codeTh && e.nameTh && Array.isArray(e.chapters) && e.chapters.length >= 2, `${e.id} must have >= 2 epic chapters`);
   }
   const facts = g.EXPED.LIVING_LORE.CANON_FACTS || [];
-  assert.strictEqual(facts.length, 40);
+  assert.strictEqual(facts.length, 41);
   for (const f of facts) {
     const eid = g.EXPED.LORE_COMPENDIUM_GET_ERA_FOR_FACT(f.id);
     assert(eraIds.has(eid), `Fact ${f.id} mapped to invalid era ${eid}`);

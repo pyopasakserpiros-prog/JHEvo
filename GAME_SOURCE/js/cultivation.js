@@ -4680,9 +4680,13 @@
           if (n.cult) n._btBonusPct = Math.max(n._btBonusPct || 0, 0.12);
         } else if (mode === 'INFIRMARY_ACUPOINT_HEAL') {
           const hm = CULT.hpMax(n);
-          s.hp = hm;
-          if (n.cult) n.cult.toxic = Math.max(0, (n.cult.toxic || 0) - 25);
-          if (Array.isArray(n.inj) && n.inj.length > 0) n.inj = [];
+          s.hp = Math.min(hm, (s.hp || 0) + Math.round(hm * 0.35));
+          if (n.cult) n.cult.toxic = Math.max(0, (n.cult.toxic || 0) - 20);
+          if (Array.isArray(n.inj) && n.inj.length > 0) {
+            const nowT = W.t || 0;
+            n.inj.forEach(ij => { if (ij && Number.isFinite(ij.until)) ij.until = Math.max(nowT, ij.until - 180); });
+            n.inj = n.inj.filter(ij => ij && ij.until > nowT);
+          }
         } else if (mode === 'QIMEN_BANNER_RALLY') {
           s.energy = Math.min(100, (s.energy || 50) + 30);
           if (n.cult) s.qi = CULT.qiMax(n);
@@ -4699,7 +4703,7 @@
       if (!alive.length) return null;
       const responder = alive.find(u =>
         (u.cult && ['SAGE_SUPPORT', 'SONIC_HARMONY', 'STRATEGY_GOVERNANCE', 'ARRAY_TALISMAN'].includes(u.cult.path)) ||
-        u.role === 'physician' || u.office === 'physician' || u.role === 'elder' || u.role === 'master' ||
+        u.post === 'healer' || u.assist === 'healer' || (u.rank || 0) >= 4 || u.id === W.sect.masterId ||
         (u.h.skills && ((u.h.skills.MEDICINE || 0) >= 15 || (u.h.skills.arts || 0) >= 15))
       );
       if (!responder) return null;
@@ -4710,7 +4714,7 @@
         sumHd += (u.h.state.heartDemon || 0);
       }
       const avgHd = sumHd / alive.length;
-      const inRaid = !!(W.activeRaid || (g.COMBAT && g.COMBAT.fights && g.COMBAT.fights.some(f => f && !f.done && f.kind === 'raid')));
+      const inRaid = !!((W.threat && W.threat.raid) || (Array.isArray(W.fights) && W.fights.some(f => f && !f.over && f.kind === 'raid')));
       let mode = null;
       if (injured >= Math.max(2, Math.ceil(alive.length * 0.3))) mode = 'INFIRMARY_ACUPOINT_HEAL';
       else if (avgHd >= 38) mode = 'ZITHER_PURGE_HEART_DEMON';
@@ -5757,7 +5761,8 @@
     const fbSig = npc.forbiddenArtState ? (npc.forbiddenArtState.sealMode || '') : '';
     const fwSig = (wRefGlobal && wRefGlobal.sect && wRefGlobal.sect.formationWarfare) ? (wRefGlobal.sect.formationWarfare.activeStance || '') : '';
     const injLen = Array.isArray(npc.inj) ? npc.inj.length : 0;
-    const compId = npc.companionId || (npc.h && npc.h.companionId) || '';
+    const compAlive = CULT.hasActiveCompanionInSect(npc, wRefGlobal);
+    const compId = compAlive ? (npc.companionId || (npc.h && npc.h.companionId) || '') : '';
     const canCacheSemi = !hasOath && !npc.demonPact && !npc.demonicPact && !npc.apexDaoTitle && !(npc.experienceTraits && npc.experienceTraits.length) && !(npc.originArc && npc.originArc.awakenedDestinyTrait) && !npc.charterLoyaltyBonus;
     let semiStaticMult;
     if (rc && canCacheSemi && rc.semiStaticMult !== undefined && rc.sMs === msSig && rc.sFb === fbSig && rc.sFw === fwSig && rc.sInj === injLen && rc.sComp === compId && rc.sPk === (npc.peakId || '') && rc.sInd === !!npc.isIndependentFromPeak && rc.sFoc === hasFocusWin) {
@@ -5963,6 +5968,22 @@
   CULT.defenseMult = npc => { let d = 0; const E = npc.equip || {}; for (const k in E) if (E[k] && E[k].defMult) d += E[k].defMult; if (npc && (npc.secretSubPathId || npc.folkTraitId)) d += CULT.secretSubPathMods(npc).defBonus; return 1 + d; };
 
   /* ----- ทะลวงขั้น ----- */
+  CULT.isPathUnlocked = (pathId, W) => {
+    if (!pathId) return false;
+    const pDef = CULT.PATHS && CULT.PATHS[pathId];
+    const prov = CULT.LEGENDARY_DAO && CULT.LEGENDARY_DAO.PROVENANCE && CULT.LEGENDARY_DAO.PROVENANCE[pathId];
+    if ((pDef && pDef.year10Locked) || (prov && prov.year10Locked)) {
+      return !!(W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+    }
+    return true;
+  };
+  CULT.hasActiveCompanionInSect = (npc, W) => {
+    const cid = npc && (npc.companionId || (npc.h && npc.h.companionId));
+    if (!cid) return false;
+    if (!W || !W.byId) return true;
+    const p = W.byId[cid];
+    return !!(p && !p.dead && !p.exiled);
+  };
   CULT.isAncestralBlessingActive = (npc, now) => {
     const ab = npc && npc.ancestralBlessing;
     if (!ab) return false;
@@ -6026,7 +6047,8 @@
     if (CULT.petBreakthroughBonus) p += CULT.petBreakthroughBonus(npc);
     if (g.STATS && g.STATS.hasBuff && (g.STATS.hasBuff(npc, "meridianUnblock") || g.STATS.hasBuff(npc, "clarityLotus"))) p += 0.06;
     if (npc.mentorImprint && Number.isFinite(npc.mentorImprint.btBonus)) p += npc.mentorImprint.btBonus;
-    if (npc.companionId || (npc.h && npc.h.companionId)) p += 0.06;
+    const _btW = (prep && prep.W) || (g.SECT && g.SECT.PEAKS && g.SECT.PEAKS._activeWorld) || g.W || (g.G && g.G.W);
+    if (CULT.hasActiveCompanionInSect(npc, _btW)) p += 0.06;
     if (npc.bloodlineTrait && Number.isFinite(npc.bloodlineTrait.btBonus)) p += npc.bloodlineTrait.btBonus;
     if (Array.isArray(npc.daoScars) && npc.daoScars.length) {
       const scarBonus = npc.daoScars.reduce((sum, sc) => sum + (sc && sc.btBonus ? sc.btBonus : 0.05), 0);
@@ -6069,7 +6091,6 @@
       if (c.bodyTemperT > 0 || (npc.stats && (npc.stats.kills || 0) > 0)) p += 0.04;
     }
     if (prep) p += (prep.pill || 0) + (prep.env || 0) + (prep.guide || 0);
-    const _btW = (prep && prep.W) || (g.SECT && g.SECT.PEAKS && g.SECT.PEAKS._activeWorld) || g.W || null;
     if (_btW && g.EXPED && g.EXPED.ANNUAL_FESTIVALS && g.EXPED.ANNUAL_FESTIVALS.getActiveModifiers) {
       p += g.EXPED.ANNUAL_FESTIVALS.getActiveModifiers(_btW).btBonus;
     }
@@ -6323,7 +6344,7 @@
       const keepRatio = clamp(rawKeepRatio + (1 - rawKeepRatio) * tribRes, rawKeepRatio, 0.92);
       npc.h.state.hp = Math.max(1, npc.h.state.hp * keepRatio);
       HC.feel(npc, { mood: -18, stress: 18 });
-      const hdGain = (npc.companionId || (npc.h && npc.h.companionId)) ? Math.max(2, Math.round(rng.int(5, 16) * 0.45)) : rng.int(5, 16);
+      const hdGain = CULT.hasActiveCompanionInSect(npc, W) ? Math.max(2, Math.round(rng.int(5, 16) * 0.45)) : rng.int(5, 16);
       npc.h.state.heartDemon = clamp(npc.h.state.heartDemon + hdGain, 0, 100);
       if (c.path === 'DEMON') {
         res.supremeRisk = 'DEMONIC_BACKLASH_FRENZY';
@@ -7045,7 +7066,7 @@
       return { ok: true };
     }
     if (act.where) {
-      const w = act.where(W, npc);
+      const w = act.where(W, npc, { peek: true });
       if (!w) return { ok: false, reasonTh: "ไม่มีสถานีหรือเป้าหมายว่างสำหรับ " + (act.nameTh || actId) };
     }
     return { ok: true };
@@ -7323,11 +7344,19 @@
     }
     const reqStones = gate.stonesRequired;
     if (reqStones > 0 && (!opts || !opts.free)) {
+      let spent = 0;
       if (gate.stonesSource === 'personal') {
-        npc.inv.stones = Math.max(0, npc.inv.stones - reqStones);
+        const cur = Number.isFinite(npc.inv.stones) ? npc.inv.stones : 0;
+        spent = Math.min(cur, reqStones);
+        npc.inv.stones = Math.max(0, cur - spent);
       } else if (gate.stonesSource === 'sect' && W && W.sect) {
-        W.sect.stones = Math.max(0, W.sect.stones - reqStones);
-        if (W.sect.ledger) W.sect.ledger.push({ t: W.t, type: 'track_bt', id: npc.id, stones: -reqStones });
+        const cur = Number.isFinite(W.sect.stones) ? W.sect.stones : 0;
+        spent = Math.min(cur, reqStones);
+        W.sect.stones = Math.max(0, cur - spent);
+        if (W.sect.ledger) W.sect.ledger.push({ t: W.t, type: 'track_bt', id: npc.id, stones: -spent });
+      }
+      if (spent > 0 && W && W.world && W.world.resourcePool && Number.isFinite(W.world.resourcePool.stones)) {
+        W.world.resourcePool.stones += spent;
       }
     }
     const p = CULT.trackBreakthroughChance(npc, Object.assign({}, opts || {}, { now: (opts && Number.isFinite(opts.now)) ? opts.now : (W && Number.isFinite(W.t) ? W.t : undefined) }));
@@ -9758,8 +9787,9 @@
       const curStage = n.cult.stage || 1;
       const maxStg = CULT.PATHS[n.cult.path] ? CULT.PATHS[n.cult.path].maxStage : 9;
       const targetStage = clamp(curStage + 1, 1, maxStg);
+      const eqTargetStage = Math.round(CULT.equivalentStage ? CULT.equivalentStage({ cult: { path: n.cult.path, stage: targetStage } }) : targetStage);
       const pStyle = this.resolvePathStyle(n.cult.path);
-      const totalStrikes = this.strikeCountForStage(targetStage);
+      const totalStrikes = this.strikeCountForStage(eqTargetStage);
       const totalTicks = clamp(Number(opts.totalTicks) || this.TOTAL_TICKS, 10, 18);
 
       const st = {
@@ -9772,7 +9802,7 @@
         stageFrom: curStage,
         targetStage,
         totalStrikes,
-        boltLabelTh: this.boltLabelForStage(targetStage),
+        boltLabelTh: this.boltLabelForStage(eqTargetStage),
         strikesLanded: 0,
         startT: W.t || 0,
         elapsedTicks: 0,
@@ -10244,6 +10274,8 @@
         npc.cult.path = pKey;
         npc.cult.sub = subId;
         npc.cult.stage = Math.min(npc.cult.stage || 1, pathDef.maxStage || 9);
+        npc.cult.learning = null;
+        npc.cult.prog = Math.min(npc.cult.prog || 0, CULT.threshold ? CULT.threshold(npc) : 100);
         if (Array.isArray(npc.cult.unlockedMantras)) {
           npc.cult.unlockedMantras = npc.cult.unlockedMantras.filter(id => {
             const mObj = TECH_BY_ID[id];
@@ -11842,6 +11874,7 @@
         return { ok: true, deduplicated: true, traits: st.traits };
       }
       if (uKey) {
+        const pKeys = Object.keys(st.log.processedKeys);
         if (pKeys.length >= this.MAX_PROCESSED_KEYS) delete st.log.processedKeys[pKeys[0]];
         st.log.processedKeys[uKey] = (W && W.day) || 1;
       }
@@ -12098,9 +12131,9 @@
       if (!W || !n || n.dead) return false;
       const lg = this.ensure(n);
       if (lg.leylineAnchored) return false;
-      const stage = (n.cult && n.cult.stage) || 1;
-      if (stage < 6) return false;
-      const bonus = 35 + Math.min(25, (stage - 5) * 8);
+      const eqStage = (CULT.equivalentStage ? CULT.equivalentStage(n) : ((n.cult && n.cult.stage) || 1));
+      if (eqStage < 6) return false;
+      const bonus = 35 + Math.min(25, Math.round((eqStage - 5) * 8));
       lg.leylineAnchored = true;
       lg.leylineBonusYears = bonus;
       CULT.refreshLifespan(n);
@@ -12202,7 +12235,7 @@
     evaluateDaily(W) {
       if (!W || !Array.isArray(W.npcs) || !W.rng) return;
       const rng = W.rng;
-      const hasActiveRaid = Array.isArray(W.fights) && W.fights.some(f => f && !f.done && f.kind === "raid");
+      const hasActiveRaid = Array.isArray(W.fights) && W.fights.some(f => f && !f.over && f.kind === "raid");
 
       for (let i = 0; i < W.npcs.length; i++) {
         const n = W.npcs[i];
@@ -12275,12 +12308,12 @@
         // 4. Peaceful/content elders accept natural mortality organically (NEVER forced)
         if (this.isPeacefulAccepter(n)) continue;
 
-        const stage = (n.cult && n.cult.stage) || 1;
+        const eqStage = (CULT.equivalentStage ? CULT.equivalentStage(n) : ((n.cult && n.cult.stage) || 1));
         const p = (n.h && n.h.personality) || {};
         const v = (n.h && n.h.values) || {};
 
         // 5. Emergent Leyline Anchor (Stage 6+, high sectDuty)
-        if (stage >= 6 && (v.sectDuty || 50) >= 68 && !(lg && lg.leylineAnchored) && rng.chance(0.05)) {
+        if (eqStage >= 6 && (v.sectDuty || 50) >= 68 && !(lg && lg.leylineAnchored) && rng.chance(0.05)) {
           this.applyLeylineAnchor(W, n);
           continue;
         }
@@ -12291,7 +12324,7 @@
           continue;
         }
         // 7. Emergent Stasis Hibernation (Stage 5+, near end of life, driven)
-        if (stage >= 5 && lifeRatio >= 0.86 && ((p.ambition || 50) >= 62 || (p.caution || 50) >= 68) && !(lg && lg.stasis) && rng.chance(0.05)) {
+        if (eqStage >= 5 && lifeRatio >= 0.86 && ((p.ambition || 50) >= 62 || (p.caution || 50) >= 68) && !(lg && lg.stasis) && rng.chance(0.05)) {
           this.enterStasis(W, n, "อายุขัยจวนเจียนดับสูญแต่ปณิธานยังไม่สิ้นสุด");
         }
       }
@@ -12708,7 +12741,7 @@
       const combatDeeds = new Set([
         'combat_kill', 'boss_kill', 'solo_boss_kill', 'outnumbered_win',
         'low_hp_win', 'combat_win', 'defend_sect_win', 'duel_win',
-        'weapon_kill:SWORD', 'weapon_kill:SABER', 'weapon_kill:SPEAR',
+        'weapon_kill:SWORD', 'weapon_kill:SABER', 'weapon_kill:BLADE', 'weapon_kill:SPEAR',
         'weapon_kill:FIST_PALM', 'weapon_kill:BOW', 'weapon_kill:ZITHER',
         'iron_marrow_breaker'
       ]);
@@ -12894,7 +12927,7 @@
       if (deedKey === 'iron_marrow_breaker' && count >= 1) tryGrant('EPI_NEW_262');
       if (deedKey === 'herb_beast_tame' && count >= 1) tryGrant('EPI_NEW_261');
       if (deedKey === 'weapon_kill:SWORD' && count >= 3) tryGrant('EPI_CMB_001');
-      if (deedKey === 'weapon_kill:SABER' && count >= 3) tryGrant('EPI_CMB_002');
+      if ((deedKey === 'weapon_kill:SABER' || deedKey === 'weapon_kill:BLADE') && count >= 3) tryGrant('EPI_CMB_002');
       if (deedKey === 'weapon_kill:SPEAR' && count >= 3) tryGrant('EPI_CMB_032');
       if (deedKey === 'weapon_kill:FIST_PALM' && count >= 3) tryGrant('EPI_CMB_031');
       if (deedKey === 'tourney_win_streak' && count >= 3) tryGrant('EPI_CMB_025');
@@ -15479,7 +15512,7 @@
    * 12 Standalone High-Grade Paths (6 Legendary + 6 Transcendent, 60 Subpaths)
    * Strictly Lower-World Scale (Stage 1.0 -> 9.0, Veil intact). Zero W.rng consumption.
    * ============================================================================ */
-  const LD_PROVENANCE = Object.freeze({"LEG_READ_FORM_BLADE": {"id": "LEG_READ_FORM_BLADE", "nameTh": "วิถีกระบี่อ่านช่องฟ้า", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_READ_FORM", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 39–44 (ศ.ท. 38,019–43,888) · รากเหง้าการประลองร้อยก้าวไร้เสียงและด่านซานเจียง", "regionId": "NORTHERN_PEAKS", "inventorTh": "ครูฝึกด่านซานเจียงผู้รอดชีวิตจากทัพม้าเหล็ก", "adapterTh": "ศิษย์เฝ้าด่านรุ่นหลังที่บันทึกแผ่นท่าลงกระดานไม้", "competingAccountsTh": "ด่านซานเจียงถือว่าเป็นวิชารักษาด่านท้องถิ่น ขณะที่หอคัมภีร์บางแห่งเข้าใจผิดว่าเป็นเศษคัมภีร์สำนักกระบี่โบราณ", "discoverySources": ["แผ่นจารึกท่าด่านชายแดน", "ครูฝึกเฝ้าด่าน", "บันทึกการประลอง"]}, "subpaths": [{"id": "LEG_SUB_CLOSING_BLADE", "nameTh": "กระบี่ปิดบท", "descTh": "จำท่าโจมตีหลักของศัตรูแล้วตัดกระบวนด้วยคมกระบี่เดียวเมื่อเห็นสัญญาณซ้ำ"}, {"id": "LEG_SUB_STANCE_BREAKER", "nameTh": "กระบี่ตัดกระบวน", "descTh": "เน้นฟันทำลายหลักการยืนและเกราะปราณของศัตรูที่ตั้งท่าต่อเนื่อง"}, {"id": "LEG_SUB_ECHO_PARRY", "nameTh": "กระบี่สะท้อนจังหวะ", "descTh": "รับแรงปะทะแล้วเบี่ยงจังหวะศัตรูให้เสียหลักเปิดทางให้สหายซ้ำ"}, {"id": "LEG_SUB_BORDER_SENTINEL", "nameTh": "กระบี่เฝ้าด่าน", "descTh": "ยึดมั่นแนวป้องกันด่านชายแดน ปิดทางบุกของศัตรูที่โถมเข้าใส่"}, {"id": "LEG_SUB_SINGLE_DRAW_VERDICT", "nameTh": "กระบี่ชักเดี่ยวตัดสิน", "descTh": "สะสมสมาธิรอจังหวะเดียวที่ศัตรูเผยช่องว่างแล้วชักกระบี่ปลิดศึก"}]}, "LEG_TRIAGE_MERIDIAN": {"id": "LEG_TRIAGE_MERIDIAN", "nameTh": "วิถีชีพจรประคองสหาย", "grade": "LEGENDARY", "originType": "LOWLY_UPPER_WORLD", "kw": "KW_DAO_TRIAGE_PULSE", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 11–14 (ศ.ท. 10,088–13,315) · วิบัติหมอกพิษมรกตและการสืบทอดสู่หมอสนามยุคหลัง", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "แผ่นฝึกหายใจชั้นผู้น้อยที่ถูกคัดทิ้งจากหอพักโลกเบื้องบน", "adapterTh": "หมอสนามกองคุ้มกันที่ตัดทอนขั้นตอนเกินกำลังและเพิ่มท่ารับชีพจร", "competingAccountsTh": "สำนักแพทย์บางแห่งยกย่องว่าเป็นตำราเซียนโอสถ แต่บันทึกหอรักษาเก่าชี้ชัดว่าเริ่มต้นจากแผ่นฝึกหายใจคนรับใช้ที่ถูกดัดแปลงจนใช้งานได้จริงในโลกเบื้องล่าง", "discoverySources": ["สมุดเวรหอรักษา", "แผ่นฝึกหายใจคัดทิ้ง", "หมอสนามกองคุ้มกัน"]}, "subpaths": [{"id": "LEG_SUB_WARD_PHYSICIAN", "nameTh": "หมอสนามประคองชีพ", "descTh": "มุ่งเน้นฟื้นฟูสหายที่บาดเจ็บหนักที่สุดอย่างตรงจุดและประหยัดปราณ"}, {"id": "LEG_SUB_MERIDIAN_UNBLOCK", "nameTh": "ดัชนีเปิดชีพจร", "descTh": "สกัดจุดเปิดเส้นปราณให้สหายลงมือคล่องตัว พร้อมสะกดจุดชีพจรศัตรู"}, {"id": "LEG_SUB_POISON_SIPHON", "nameTh": "ถ่ายพิษคืนสมดุล", "descTh": "ดึงไอพิษออกจากร่างสหายแล้วสะท้อนกลับเป็นพิษอ่อนกำลังใส่ศัตรู"}, {"id": "LEG_SUB_ESCORT_VIGIL", "nameTh": "ชีพจรคุ้มขบวน", "descTh": "ตั้งแนวประคองขวัญและเกราะปราณให้คณะเดินทางฝ่าการซุ่มโจมตี"}, {"id": "LEG_SUB_FEVER_CALM", "nameTh": "ระงับธาตุไฟแทรก", "descTh": "คลายความเครียดและระงับอาการปราณตีกลับของสหายกลางสมรภูมิ"}]}, "LEG_STORM_CALLER_TEMPEST": {"id": "LEG_STORM_CALLER_TEMPEST", "nameTh": "วิถีจอมพายุบัญชาฟ้า", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_FRONT_SHIFT", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 18–22 (ศ.ท. 17,402–21,109) · ยุคเจ็ดกองเรือฝ่าทะเลหมอกและมรสุมเจ็ดปีแดนใต้", "regionId": "SOUTHERN_WATERS", "inventorTh": "กัปตันเรือเดินสมุทรและพรานยอดเขาที่ร่วมกันจดทิศลม", "adapterTh": "ศิษย์หอดูดาวชายฝั่งที่แปรวิชาอ่านเมฆเป็นเพลงพัดอสนี", "competingAccountsTh": "ชาวประมงถือว่าเป็นวิชาพยากรณ์คลื่นลม ขณะที่นักค่ายกลมองว่าเป็นการชักนำประจุฟ้าในวงแคบ", "discoverySources": ["บันทึกมรสุมเจ็ดปี", "หอเตือนพายุชายฝั่ง", "พรานยอดเขา"]}, "subpaths": [{"id": "LEG_SUB_MONSOON_HERALD", "nameTh": "ผู้เรียกลมมรสุม", "descTh": "สร้างแนวฝนลมลดความคล่องตัวของศัตรูและเสริมพลังธาตุวารี"}, {"id": "LEG_SUB_THUNDER_SQUALL", "nameTh": "พายุอสนีลูกโซ่", "descTh": "ฟาดสายฟ้าชิ่งใส่ศัตรูที่ยืนเกาะกลุ่มอย่างรวดเร็ว"}, {"id": "LEG_SUB_FROST_FRONT", "nameTh": "แนวลมเหมันต์", "descTh": "แผ่ลมหนาวแช่แข็งจังหวะการร่ายและการเคลื่อนไหวของศัตรู"}, {"id": "LEG_SUB_DROUGHT_MIST", "nameTh": "หมอกระอุกลางศึก", "descTh": "สร้างไอร้อนและหมอกควันบดบังสายตาพร้อมเผาผลาญปราณศัตรู"}, {"id": "LEG_SUB_CLEAR_SKY_EYE", "nameTh": "เนตรตาพายุ", "descTh": "รักษาความสงบกลางความโกลาหล ลบล้างหมอกพรางตาและเสริมความแม่นยำให้ทีม"}]}, "LEG_JADE_CARAVAN_VOYAGER": {"id": "LEG_JADE_CARAVAN_VOYAGER", "nameTh": "วิถีจอมคาราวานหยก", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_PROVISION_SHARE", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 54–59 (ศ.ท. 53,300–58,650) · ยุคสหพันธ์คาราวานหยกทองและน้ำหลากใหญ่ลุ่มน้ำหยุนเหอ", "regionId": "EASTERN_PLAINS", "inventorTh": "นายท่าเรือข้ามฟากและกองคาราวานจากตำนานเรือข้าวสามหนี้", "adapterTh": "หัวหน้ากองคุ้มกันเส้นทางเกลือที่พัฒนาท่ารับส่งเสบียงกลางศึก", "competingAccountsTh": "พงศาวดารเมืองหลวงอ้างว่าขุนนางผู้ตรวจการเป็นผู้คิดค้น แต่สมุดบัญชีด่านเก็บภาษีเก่าชี้ว่าเป็นผลงานของนายท่าสามัญชนสามคน", "discoverySources": ["สมุดบัญชีด่านภาษีเก่า", "กองคาราวานเส้นทางเกลือ", "ท่าข้ามฟากโบราณ"]}, "subpaths": [{"id": "LEG_SUB_SALT_ROAD_GUARD", "nameTh": "ผู้คุ้มเส้นทางเกลือ", "descTh": "ชำนาญการตั้งขบวนคุ้มกันเกวียนและต้านทานการดักปล้นในหุบเขา"}, {"id": "LEG_SUB_FIELD_TINKER", "nameTh": "เตาหลอมซ่อมกลางทาง", "descTh": "ปรับแต่งและซ่อมแซมศาสตรากลางภารกิจ ลดความเสียหายเมื่อแผนผิดพลาด"}, {"id": "LEG_SUB_LEDGER_BROKER", "nameTh": "สมุดบัญชีหยก", "descTh": "คำนวณต้นทุนและช่องโหว่ของศัตรูด้วยความแม่นยำดุจลูกคิดทองคำ"}, {"id": "LEG_SUB_RELAY_COURIER", "nameTh": "ม้าเร็วส่งสาร", "descTh": "เร่งความเร็วเดินทางและฉาบฉวยตัดกำลังแนวหลังของศัตรู"}, {"id": "LEG_SUB_FERRY_PACT", "nameTh": "พันธะท่าข้ามฟาก", "descTh": "สืบทอดเจตนารมณ์ช่วยเหลือข้ามลำน้ำ ยามคับขันช่วยพาคณะถอนตัวได้อย่างปลอดภัย"}]}, "LEG_OATH_JUDGE_WARDEN": {"id": "LEG_OATH_JUDGE_WARDEN", "nameTh": "วิถีผู้คุมสัตย์สาบาน", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_VERDICT_MARK", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 29–34 (ศ.ท. 28,515–33,772) · ยุคศาลธรรมนูญสัตย์สาบานหลังโศกนาฏกรรมอวี้จิง", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "กลุ่มผู้เฒ่าและตุลาการพเนจรที่แยกตัวจากความขัดแย้งนองเลือด", "adapterTh": "หอจดหมายเหตุสำนักศึกษาไป๋ลู่ที่รวบรวมวิธีสืบพยานสองแหล่ง", "competingAccountsTh": "ฝ่ายธรรมะมองว่าเป็นศาลยุทธภพเที่ยงธรรม ขณะที่สำนักอิสระบางแห่งเกรงว่าถูกใช้เป็นเครื่องมือการเมือง", "discoverySources": ["หอจดหมายเหตุไป๋ลู่", "ศาลไกล่เกลี่ยยุทธภพ", "ศิลาจารึกคำสัตย์"]}, "subpaths": [{"id": "LEG_SUB_VOW_WITNESS", "nameTh": "พยานสัตย์สาบาน", "descTh": "ยืนหยัดเป็นพยานคำสัตย์ เสริมพลังแก่ผู้รักษาสัจจะและลงทัณฑ์ผู้ตระบัดสัตย์"}, {"id": "LEG_SUB_TRUTH_LANTERN", "nameTh": "โคมส่องรอยจริง", "descTh": "สืบสาวหลักฐานจริงเพื่อทำลายกลลวงพรางกายและเตือนภัยล่วงหน้า"}, {"id": "LEG_SUB_BLOOD_DEBT_BAILIFF", "nameTh": "ตุลาการทวงหนี้เลือด", "descTh": "ไล่ล่าผู้ก่อเหตุร้ายและทลายเกราะปราณของศัตรูที่มีค่าความแค้นสูง"}, {"id": "LEG_SUB_TRUCE_MEDIATOR", "nameTh": "ผู้ไกล่เกลี่ยสงบศึก", "descTh": "ลดความรุนแรงของความขัดแย้ง เกลี้ยกล่อมศัตรูสามัญที่อ่อนล้าให้ถอนตัว"}, {"id": "LEG_SUB_ARCHIVE_INQUISITOR", "nameTh": "ผู้ตรวจหอจดหมายเหตุ", "descTh": "ตรวจสอบประวัติคัมภีร์และปิดผนึกกระบวนท่าที่ขัดต่อธรรมเนียม"}]}, "LEG_ASHEN_KILN_ALCHEMY": {"id": "LEG_ASHEN_KILN_ALCHEMY", "nameTh": "วิถีเตาเถ้าคืนชีวิต", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_ASHEN_GLAZE", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 11–14 (ศ.ท. 10,088–13,315) · ยุคหุบเขาโอสถเตาเถ้าและศึกปิดล้อมเมืองเตาเผาสามฤดู", "regionId": "WESTERN_BADLANDS", "inventorTh": "ช่างปั้นเครื่องเคลือบและศิษย์หลอมโอสถที่ถูกขับออกจากสำนักใหญ่", "adapterTh": "ช่างบูรณะซากศึกประจำด่านชายแดนที่นำเถ้าถ่านมาหลอมเกราะฉุกเฉิน", "competingAccountsTh": "สำนักหลอมโอสถชั้นสูงดูแคลนว่าเป็นวิชาเก็บกากของเหลือ แต่เมืองชายแดนที่รอดพ้นการปิดล้อมต่างยกย่องว่าเป็นวิถีแห่งการเอาชีวิตรอด", "discoverySources": ["เตาเผาร้างหลังศึกปิดล้อม", "ตำรากลั่นกากโอสถ", "ช่างบูรณะซากกำแพงเมือง"]}, "subpaths": [{"id": "LEG_SUB_DREG_REFINER", "nameTh": "กลั่นกากโอสถคืนฤทธิ์", "descTh": "นำกากโอสถที่หลอมพลาดมากลั่นซ้ำเป็นยาพอกและไอเพลิงรักษาสหาย"}, {"id": "LEG_SUB_CRACKED_GLAZE_WARD", "nameTh": "เกราะเคลือบเถ้าแตกสะท้อน", "descTh": "สร้างเกราะกระเบื้องเคลือบหนา เมื่อแตกจากการโจมตีหนักจะระเบิดสะเก็ดสวนกลับ"}, {"id": "LEG_SUB_RUIN_MASON", "nameTh": "ช่างบูรณะซากศึก", "descTh": "ซ่อมแซมแนวรับและค่ายกลที่ชำรุด ลดความสูญเสียของสำนักในยามกลียุค"}, {"id": "LEG_SUB_CHARCOAL_BREATH", "nameTh": "ลมหายใจถ่านมอด", "descTh": "เก็บงำความร้อนใต้เถ้าถ่านไว้รอจังหวะปะทุรุนแรงเมื่อศึกยืดเยื้อ"}, {"id": "LEG_SUB_SCAR_KILN_FORGE", "nameTh": "เตาหลอมแผลศาสตรา", "descTh": "หลอมรอยบิ่นและเศษโลหะแตกหักให้กลายเป็นคมดาบเถ้าเพลิงที่เจาะเกราะได้"}]}, "TRANS_CONSTELLATION_RELAY": {"id": "TRANS_CONSTELLATION_RELAY", "nameTh": "วิถีประสานปราณหมู่ดาว", "grade": "TRANSCENDENT", "originType": "ASCENDED_LOWER_MASTER", "kw": "KW_DAO_STAR_RELAY", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 78–84 (ศ.ท. 77,140–83,520) · ยุคหอประสานปราณหมู่ดาวและช่องเขาทัณฑ์ฟ้าแดนเหนือ", "regionId": "NORTHERN_PEAKS", "inventorTh": "ปรมาจารย์หมอทัพผู้บรรลุจุดสูงสุดโลกเบื้องล่างและข้ามม่านฟ้าไปแล้ว", "adapterTh": "ศิษย์เอกที่เฝ้าช่องเขาคุ้มกันอาจารย์ระหว่างฟ้าทัณฑ์ครั้งสุดท้าย", "competingAccountsTh": "บันทึกสองสำนักขัดแย้งกันว่าแผนภาพไตรดาราหรือสายพิณประสานใจกันแน่ที่ช่วยศิษย์รอดจากฟ้าทัณฑ์ในวันนั้น", "discoverySources": ["แผนภาพด่านปฐมพยาบาลเก่า", "รอยจารึกช่องเขาทัณฑ์ฟ้า", "ครูฝึกกู้ภัยอาวุโส"]}, "subpaths": [{"id": "TRANS_SUB_TRIAD_ANCHOR", "nameTh": "หลักปราณไตรดารา", "descTh": "ปักหลักสามตำแหน่งแบ่งเบาความเสียหายหนักและส่งต่อเกราะปราณ"}, {"id": "TRANS_SUB_HEARTSTRING_CHORD", "nameTh": "สายพิณประสานใจ", "descTh": "แปรอารมณ์และความมุ่งมั่นจริงของสหายเป็นทำนองฟื้นฟูขวัญและลดความเครียด"}, {"id": "TRANS_SUB_TRIBULATION_CANOPY", "nameTh": "ม่านดาราต้านทัณฑ์", "descTh": "กางม่านดาราคุ้มกันการโจมตีรุนแรงตามตำนานช่องเขาทัณฑ์ฟ้า"}, {"id": "TRANS_SUB_ECHO_MENDING", "nameTh": "ฟื้นฟูสะท้อนตำแหน่ง", "descTh": "ส่งต่อผลของการรักษาจากหนึ่งเป้าหมายไปยังสหายที่เชื่อมข่ายอยู่ตามสัดส่วน"}, {"id": "TRANS_SUB_STAR_VIGIL_CHAIN", "nameTh": "โซ่ดาราเฝ้าระวัง", "descTh": "เชื่อมสายตาและจังหวะระวังภัยของทั้งทีม ป้องกันการลอบโจมตีจากมุมอับ"}]}, "TRANS_FIELD_CLAUSE_SOVEREIGN": {"id": "TRANS_FIELD_CLAUSE_SOVEREIGN", "nameTh": "วิถีธรรมนูญฟ้าขีดเขต", "grade": "TRANSCENDENT", "originType": "ASCENDED_LOWER_MASTER", "kw": "KW_DAO_FIELD_CLAUSE", "minEqStage": 6, "lore": {"eraTh": "ปลายสมัยมหาจักรวรรดิเทียนกู่ (ก่อน ศ.ท.) และฟื้นฟูในยุคศาลธรรมนูญสัตย์สาบาน (ยุคที่ 29–34)", "regionId": "EASTERN_PLAINS", "inventorTh": "แม่ทัพนักกฎหมายยุคเทียนกู่ผู้ฝึกตนจนข้ามม่านฟ้าก่อนอาณาจักรแตก", "adapterTh": "ขุนศึกชายแดนที่นำกติกาสงบศึกเฉพาะจุดมาปรับใช้คุ้มกันขบวนถอนทัพ", "competingAccountsTh": "ราชสำนักตงหวงอ้างสิทธิ์สืบทอดสายตรง แต่นักค่ายกลอิสระพบหลักฐานเดียวกันสลักไว้บนศิลาด่านสองแห่งที่ไม่อยู่ในอำนาจราชสำนัก", "discoverySources": ["ศิลาธรรมนูญด่านโบราณ", "ตำราพิชัยสงครามเทียนกู่", "บันทึกการถอนทัพชายแดน"]}, "subpaths": [{"id": "TRANS_SUB_WEIGHT_OF_ARMS", "nameTh": "ธรรมนูญน้ำหนักศาสตรา", "descTh": "เพิ่มน้ำหนักการปะทะซึ่งหน้า บีบให้ศัตรูสายหลบหลีกต้องรับแรงกดดัน"}, {"id": "TRANS_SUB_SILENT_RING", "nameTh": "เขตห้ามร่ายซ้อน", "descTh": "จำกัดการร่ายท่าซ้ำต่อเนื่องในเขตแดน ตัดจังหวะสายปราณที่พึ่งพาท่าเดิม"}, {"id": "TRANS_SUB_EQUAL_GROUND", "nameTh": "ผืนดินเสมอภาค", "descTh": "ลดช่องว่างความได้เปรียบจากภูมิประเทศและบัฟพุ่งพรวด ชนะกันด้วยรากฐานจริง"}, {"id": "TRANS_SUB_BANNER_CHARTER", "nameTh": "กฎธงทัพ", "descTh": "ปักธงบัญชาการเสริมระเบียบทัพและการประสานจังหวะโจมตีของสหาย"}, {"id": "TRANS_SUB_TRUCE_BOUNDARY", "nameTh": "เส้นเขตพักรบ", "descTh": "ขีดแนวกันชนชั่วคราวเปิดโอกาสให้สหายบาดเจ็บถอนตัวและจัดขบวนใหม่"}]}, "TRANS_TEMPO_SOVEREIGN": {"id": "TRANS_TEMPO_SOVEREIGN", "nameTh": "วิถีปรมาจารย์จังหวะกาล", "grade": "TRANSCENDENT", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_TEMPO_BANK", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 39–44 (ศ.ท. 38,019–43,888) · ยุคหอกลองริมแม่น้ำและการประลองร้อยก้าวไร้เสียง", "regionId": "SOUTHERN_WATERS", "inventorTh": "นายกลองเรือรบและช่างนาฬิกาน้ำริมแม่น้ำใหญ่", "adapterTh": "ยอดฝีมือที่นำหลักการหน่วงกระแสน้ำมาประยุกต์เป็นจังหวะกระบวนท่า", "competingAccountsTh": "บางคนนึกว่าเป็นวิถีกาลเวลาจากแดนลับ แต่จารึกหอกลองเก่าพิสูจน์ว่าเกิดจากการจับจังหวะฝีพายและสายน้ำจริงในโลกเบื้องล่าง", "discoverySources": ["จารึกหอกลองริมแม่น้ำ", "บันทึกแผนสำรองกองเรือ", "ครูฝึกจังหวะกลองศึก"]}, "subpaths": [{"id": "TRANS_SUB_DEFERRED_CURRENT", "nameTh": "สายน้ำรอผล", "descTh": "เก็บปราณไว้ปลายกระแสแล้วปล่อยผลเมื่อเงื่อนไขในสนามเกิดขึ้นจริง"}, {"id": "TRANS_SUB_DRUM_CADENCE", "nameTh": "จังหวะกลองศึก", "descTh": "กำหนดจังหวะรุกพร้อมเพรียงให้สหายเข้าโจมตีอย่างต่อเนื่อง"}, {"id": "TRANS_SUB_STILL_INTERVAL", "nameTh": "ช่องว่างระหว่างลมหายใจ", "descTh": "แทรกตัวเข้าโจมตีในเสี้ยววินาทีที่ศัตรูเปลี่ยนท่าหายใจ"}, {"id": "TRANS_SUB_COUNTER_BEAT", "nameTh": "ตีตัดจังหวะ", "descTh": "ทำลายจังหวะร่ายท่าใหญ่ของศัตรูและยืดคูลดาวน์กระบวนท่า"}, {"id": "TRANS_SUB_SEASON_TIDE", "nameTh": "กระแสน้ำเปลี่ยนฤดู", "descTh": "ปรับจังหวะการฟื้นฟูของคณะให้สอดคล้องกับกระแสศึกยาวนาน"}]}, "TRANS_SEALKEEPER_FORBIDDEN_KEY": {"id": "TRANS_SEALKEEPER_FORBIDDEN_KEY", "nameTh": "วิถีผู้ถือกุญแจผนึก", "grade": "TRANSCENDENT", "originType": "LOWLY_UPPER_WORLD", "kw": "KW_DAO_SEAL_KNOT", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 29–34 (ศ.ท. 28,515–33,772) · ยุคหอผู้ถือกุญแจผนึกทั้งเก้าและซากคลังโบราณ", "regionId": "WESTERN_BADLANDS", "inventorTh": "ปมเชือกผูกหีบสินค้าแตกหักง่ายของพนักงานคลังชั้นผู้น้อยในโลกเบื้องบน", "adapterTh": "นักยันต์โลกเบื้องล่างที่ตัดขั้นตอนใช้ปราณสูงออกแล้วดัดแปลงเป็นผนึกกักเก็บที่ควบคุมได้", "competingAccountsTh": "สองสำนักยันต์ถกเถียงกันไม่จบว่าควรถ่ายระบายไออันตรายในปมผนึกทิ้งกลางทางหรือถือไปส่งผู้เชี่ยวชาญ", "discoverySources": ["เศษป้ายคลังสินค้าโบราณ", "สำนักยันต์ผนึกชายแดน", "หอเก็บวัตถุต้องห้าม"]}, "subpaths": [{"id": "TRANS_SUB_CARGO_KNOT", "nameTh": "ปมผนึกคลังโบราณ", "descTh": "ใช้ปมเชือกคลังโบราณดัดแปลงกักเก็บและสะกดกระบวนท่าศัตรูอย่างมั่นคง"}, {"id": "TRANS_SUB_VENTING_WARD", "nameTh": "ผนึกระบายไอพิษ", "descTh": "เลือกปล่อยระบายแรงดันและไอพิษออกจากผนึกอย่างปลอดภัยเพื่อปกป้องสหาย"}, {"id": "TRANS_SUB_KEYBEARER_LOCK", "nameTh": "กุญแจล็อกกระบวน", "descTh": "สะกดจุดเชื่อมต่อท่าไม้ตายของคู่ต่อสู้ให้ใช้การไม่ได้ชั่วคราว"}, {"id": "TRANS_SUB_TABOO_DAMPER", "nameTh": "เกราะคุมวิชาต้องห้าม", "descTh": "ลดทอนแรงตีกลับจากวิชาต้องห้ามและเปลี่ยนเป็นเกราะปราณคุ้มกาย"}, {"id": "TRANS_SUB_RELIC_CAGE", "nameTh": "กรงผนึกศาสตรา", "descTh": "ตรึงอานุภาพศาสตราวิเศษของศัตรูให้แสดงฤทธิ์ได้ลดลงชั่วคราว"}]}, "TRANS_PRIMAL_VORTEX_MIRROR": {"id": "TRANS_PRIMAL_VORTEX_MIRROR", "nameTh": "วิถีกระจกสะท้อนหมื่นวิชา", "grade": "TRANSCENDENT", "originType": "ASCENDED_LOWER_MASTER", "kw": "KW_DAO_MIRROR_ECHO", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 63 (ศ.ท. 62,412) · ยุคชุมนุมหอคัมภีร์ห้าสำนักและคืนแตกสลายงานประมูลเจ็ดตะเกียง", "regionId": "EASTERN_PLAINS", "inventorTh": "อาลักษณ์พเนจรที่รวบรวมบันทึกวิชาต่างสำนักข้ามสามชั่วคนก่อนบรรลุและข้ามม่านฟ้า", "adapterTh": "ศิษย์หอคัมภีร์ที่นำเศษบันทึกไม่ครบชุดมาต่อเติมเป็นเคล็ดกระจกนิ่ง", "competingAccountsTh": "หอคัมภีร์หลายแห่งต่างถือเศษสำเนาคนละบทและโต้เถียงกันว่าบทใดคือต้นฉบับก่อนอาจารย์ขึ้นสู่เบื้องบน", "discoverySources": ["บันทึกข้ามรุ่นหอคัมภีร์", "กระจกทองแดงจารึกอักขระ", "ศิษย์อาลักษณ์พเนจร"]}, "subpaths": [{"id": "TRANS_SUB_STILL_MIRROR", "nameTh": "กระจกนิ่งสะท้อนปราณ", "descTh": "รักษาจิตใจให้นิ่งดั่งผิวน้ำเพื่อสะท้อนส่วนหนึ่งของแรงโจมตีกลับคืน"}, {"id": "TRANS_SUB_VORTEX_SIPHON", "nameTh": "วังวนเบี่ยงกระแส", "descTh": "หมุนวนปราณเบี่ยงทิศทางแรงปะทะและฟื้นฟูปราณส่วนหนึ่งให้ตนเอง"}, {"id": "TRANS_SUB_LINEAGE_NOTE", "nameTh": "บันทึกวิถีข้ามรุ่น", "descTh": "ต่อยอดบทเรียนจากผู้ฝึกต่างรุ่นให้ประสานงานกันได้เกินกว่ากำลังคนเดียว"}, {"id": "TRANS_SUB_ELEMENT_MIMIC", "nameTh": "จำลองธาตุศัตรู", "descTh": "ปรับธาตุปราณตามการโจมตีล่าสุดที่พบเพื่อตอบโต้จุดอ่อนของศัตรู"}, {"id": "TRANS_SUB_SHATTER_GLASS", "nameTh": "กระจกแตกคืนรูป", "descTh": "จงใจสลายเกราะกระจกที่สะสมไว้ให้แตกเป็นคมแสงเจาะเกราะศัตรู"}]}, "TRANS_DYNASTIC_MANDATE_WEAVER": {"id": "TRANS_DYNASTIC_MANDATE_WEAVER", "nameTh": "วิถีทอชะตาแผ่นดิน", "grade": "TRANSCENDENT", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_MANDATE_THREAD", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 29–34 และยุควัฏจักรผลัดแผ่นดินหลังมหาจักรวรรดิเทียนกู่", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "บัณฑิตสันโดษผู้รอดชีวิตจากการล่มสลายของสามอาณาจักรยุคหลังเทียนกู่", "adapterTh": "อาลักษณ์ราชสำนักและผู้ประคองราษฎร์ที่แปรบทเรียนประวัติศาสตร์เป็นวิถีบำเพ็ญ", "competingAccountsTh": "ราชสำนักบางแห่งเกรงว่าผู้ฝึกวิถีนี้จะแทรกแซงการเมือง แต่บันทึกเดิมย้ำชัดว่าวิถีนี้เป็นเพียงการอ่านกระแสโลกและประคองผู้คนมิใช่การยึดครองบัลลังก์", "discoverySources": ["พงศาวดารสามราชวงศ์", "ศาลากลางเมืองยามกลียุค", "บันทึกอาลักษณ์สันโดษ"]}, "subpaths": [{"id": "TRANS_SUB_COURT_CHRONICLER", "nameTh": "อาลักษณ์ชะตาราชสำนัก", "descTh": "บันทึกและวิเคราะห์ความเปลี่ยนแปลงของราชสำนัก เสริมความแม่นยำและการทูต"}, {"id": "TRANS_SUB_HEGEMON_BALANCE", "nameTh": "ตราชั่งคานมหาอำนาจ", "descTh": "ต้านทานศัตรูที่มีพลังเหนือกว่า ลดแรงกดดันจากฝ่ายที่บุกรุกเกินกำลัง"}, {"id": "TRANS_SUB_TURMOIL_SHEPHERD", "nameTh": "ผู้ประคองราษฎร์ยามกลียุค", "descTh": "ยิ่งแผ่นดินตกอยู่ในกลียุค ยิ่งเสริมความอึดและการคุ้มครองสหายได้แข็งแกร่ง"}, {"id": "TRANS_SUB_SECT_CORNERSTONE", "nameTh": "ศิลาฤกษ์สืบสำนัก", "descTh": "เป็นหลักยึดมั่นคงให้สำนัก ช่วยประคองขวัญและลดความแตกแยกภายใน"}, {"id": "TRANS_SUB_VEIL_WITNESS", "nameTh": "พยานขอบม่านฟ้า", "descTh": "เฝ้าสังเกตกฎเกณฑ์ขอบม่านฟ้าอย่างถ่อมตน เสริมสติปัญญาและเตรียมความพร้อมสู่ด่านทัณฑ์ฟ้า"}]}, "FALLEN_STAR_DEFIANCE": {"id": "FALLEN_STAR_DEFIANCE", "nameTh": "วิถีดาราคล้อยทวนชะตา", "grade": "TRANSCENDENT", "originType": "EPOCH_101_YEAR10_AWAKENING", "year10Locked": true, "subPaths": [{"id": "FALLEN_STAR_PRESSURE", "nameTh": "สายดาราคล้อยทับนภา"}, {"id": "STAR_SPEAR_OATH", "nameTh": "สายทวนดาราพิทักษ์สัตย์"}, {"id": "PEAR_BLOSSOM_MERCY", "nameTh": "สายกิ่งสาลี่ทอเมตตา"}, {"id": "MYRIAD_TABLET_BLADE", "nameTh": "สายดาบหมื่นป้ายทวงหนี้ฟ้า"}, {"id": "STAR_FURNACE_PUPPET", "nameTh": "สายเตาดารากลืนชีพจร"}, {"id": "ECLIPSE_SHADOW_OPPORTUNIST", "nameTh": "สายเงาสุริยคราสชิงวาสนา"}]}});
+  const LD_PROVENANCE = Object.freeze({"LEG_READ_FORM_BLADE": {"id": "LEG_READ_FORM_BLADE", "nameTh": "วิถีกระบี่อ่านช่องฟ้า", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_READ_FORM", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 39–44 (ศ.ท. 38,019–43,888) · รากเหง้าการประลองร้อยก้าวไร้เสียงและด่านซานเจียง", "regionId": "NORTHERN_PEAKS", "inventorTh": "ครูฝึกด่านซานเจียงผู้รอดชีวิตจากทัพม้าเหล็ก", "adapterTh": "ศิษย์เฝ้าด่านรุ่นหลังที่บันทึกแผ่นท่าลงกระดานไม้", "competingAccountsTh": "ด่านซานเจียงถือว่าเป็นวิชารักษาด่านท้องถิ่น ขณะที่หอคัมภีร์บางแห่งเข้าใจผิดว่าเป็นเศษคัมภีร์สำนักกระบี่โบราณ", "discoverySources": ["แผ่นจารึกท่าด่านชายแดน", "ครูฝึกเฝ้าด่าน", "บันทึกการประลอง"]}, "subpaths": [{"id": "LEG_SUB_CLOSING_BLADE", "nameTh": "กระบี่ปิดบท", "descTh": "จำท่าโจมตีหลักของศัตรูแล้วตัดกระบวนด้วยคมกระบี่เดียวเมื่อเห็นสัญญาณซ้ำ"}, {"id": "LEG_SUB_STANCE_BREAKER", "nameTh": "กระบี่ตัดกระบวน", "descTh": "เน้นฟันทำลายหลักการยืนและเกราะปราณของศัตรูที่ตั้งท่าต่อเนื่อง"}, {"id": "LEG_SUB_ECHO_PARRY", "nameTh": "กระบี่สะท้อนจังหวะ", "descTh": "รับแรงปะทะแล้วเบี่ยงจังหวะศัตรูให้เสียหลักเปิดทางให้สหายซ้ำ"}, {"id": "LEG_SUB_BORDER_SENTINEL", "nameTh": "กระบี่เฝ้าด่าน", "descTh": "ยึดมั่นแนวป้องกันด่านชายแดน ปิดทางบุกของศัตรูที่โถมเข้าใส่"}, {"id": "LEG_SUB_SINGLE_DRAW_VERDICT", "nameTh": "กระบี่ชักเดี่ยวตัดสิน", "descTh": "สะสมสมาธิรอจังหวะเดียวที่ศัตรูเผยช่องว่างแล้วชักกระบี่ปลิดศึก"}]}, "LEG_TRIAGE_MERIDIAN": {"id": "LEG_TRIAGE_MERIDIAN", "nameTh": "วิถีชีพจรประคองสหาย", "grade": "LEGENDARY", "originType": "LOWLY_UPPER_WORLD", "kw": "KW_DAO_TRIAGE_PULSE", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 11–14 (ศ.ท. 10,088–13,315) · วิบัติหมอกพิษมรกตและการสืบทอดสู่หมอสนามยุคหลัง", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "แผ่นฝึกหายใจชั้นผู้น้อยที่ถูกคัดทิ้งจากหอพักโลกเบื้องบน", "adapterTh": "หมอสนามกองคุ้มกันที่ตัดทอนขั้นตอนเกินกำลังและเพิ่มท่ารับชีพจร", "competingAccountsTh": "สำนักแพทย์บางแห่งยกย่องว่าเป็นตำราเซียนโอสถ แต่บันทึกหอรักษาเก่าชี้ชัดว่าเริ่มต้นจากแผ่นฝึกหายใจคนรับใช้ที่ถูกดัดแปลงจนใช้งานได้จริงในโลกเบื้องล่าง", "discoverySources": ["สมุดเวรหอรักษา", "แผ่นฝึกหายใจคัดทิ้ง", "หมอสนามกองคุ้มกัน"]}, "subpaths": [{"id": "LEG_SUB_WARD_PHYSICIAN", "nameTh": "หมอสนามประคองชีพ", "descTh": "มุ่งเน้นฟื้นฟูสหายที่บาดเจ็บหนักที่สุดอย่างตรงจุดและประหยัดปราณ"}, {"id": "LEG_SUB_MERIDIAN_UNBLOCK", "nameTh": "ดัชนีเปิดชีพจร", "descTh": "สกัดจุดเปิดเส้นปราณให้สหายลงมือคล่องตัว พร้อมสะกดจุดชีพจรศัตรู"}, {"id": "LEG_SUB_POISON_SIPHON", "nameTh": "ถ่ายพิษคืนสมดุล", "descTh": "ดึงไอพิษออกจากร่างสหายแล้วสะท้อนกลับเป็นพิษอ่อนกำลังใส่ศัตรู"}, {"id": "LEG_SUB_ESCORT_VIGIL", "nameTh": "ชีพจรคุ้มขบวน", "descTh": "ตั้งแนวประคองขวัญและเกราะปราณให้คณะเดินทางฝ่าการซุ่มโจมตี"}, {"id": "LEG_SUB_FEVER_CALM", "nameTh": "ระงับธาตุไฟแทรก", "descTh": "คลายความเครียดและระงับอาการปราณตีกลับของสหายกลางสมรภูมิ"}]}, "LEG_STORM_CALLER_TEMPEST": {"id": "LEG_STORM_CALLER_TEMPEST", "nameTh": "วิถีจอมพายุบัญชาฟ้า", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_FRONT_SHIFT", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 18–22 (ศ.ท. 17,402–21,109) · ยุคเจ็ดกองเรือฝ่าทะเลหมอกและมรสุมเจ็ดปีแดนใต้", "regionId": "SOUTHERN_WATERS", "inventorTh": "กัปตันเรือเดินสมุทรและพรานยอดเขาที่ร่วมกันจดทิศลม", "adapterTh": "ศิษย์หอดูดาวชายฝั่งที่แปรวิชาอ่านเมฆเป็นเพลงพัดอสนี", "competingAccountsTh": "ชาวประมงถือว่าเป็นวิชาพยากรณ์คลื่นลม ขณะที่นักค่ายกลมองว่าเป็นการชักนำประจุฟ้าในวงแคบ", "discoverySources": ["บันทึกมรสุมเจ็ดปี", "หอเตือนพายุชายฝั่ง", "พรานยอดเขา"]}, "subpaths": [{"id": "LEG_SUB_MONSOON_HERALD", "nameTh": "ผู้เรียกลมมรสุม", "descTh": "สร้างแนวฝนลมลดความคล่องตัวของศัตรูและเสริมพลังธาตุวารี"}, {"id": "LEG_SUB_THUNDER_SQUALL", "nameTh": "พายุอสนีลูกโซ่", "descTh": "ฟาดสายฟ้าชิ่งใส่ศัตรูที่ยืนเกาะกลุ่มอย่างรวดเร็ว"}, {"id": "LEG_SUB_FROST_FRONT", "nameTh": "แนวลมเหมันต์", "descTh": "แผ่ลมหนาวแช่แข็งจังหวะการร่ายและการเคลื่อนไหวของศัตรู"}, {"id": "LEG_SUB_DROUGHT_MIST", "nameTh": "หมอกระอุกลางศึก", "descTh": "สร้างไอร้อนและหมอกควันบดบังสายตาพร้อมเผาผลาญปราณศัตรู"}, {"id": "LEG_SUB_CLEAR_SKY_EYE", "nameTh": "เนตรตาพายุ", "descTh": "รักษาความสงบกลางความโกลาหล ลบล้างหมอกพรางตาและเสริมความแม่นยำให้ทีม"}]}, "LEG_JADE_CARAVAN_VOYAGER": {"id": "LEG_JADE_CARAVAN_VOYAGER", "nameTh": "วิถีจอมคาราวานหยก", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_PROVISION_SHARE", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 54–59 (ศ.ท. 53,300–58,650) · ยุคสหพันธ์คาราวานหยกทองและน้ำหลากใหญ่ลุ่มน้ำหยุนเหอ", "regionId": "EASTERN_PLAINS", "inventorTh": "นายท่าเรือข้ามฟากและกองคาราวานจากตำนานเรือข้าวสามหนี้", "adapterTh": "หัวหน้ากองคุ้มกันเส้นทางเกลือที่พัฒนาท่ารับส่งเสบียงกลางศึก", "competingAccountsTh": "พงศาวดารเมืองหลวงอ้างว่าขุนนางผู้ตรวจการเป็นผู้คิดค้น แต่สมุดบัญชีด่านเก็บภาษีเก่าชี้ว่าเป็นผลงานของนายท่าสามัญชนสามคน", "discoverySources": ["สมุดบัญชีด่านภาษีเก่า", "กองคาราวานเส้นทางเกลือ", "ท่าข้ามฟากโบราณ"]}, "subpaths": [{"id": "LEG_SUB_SALT_ROAD_GUARD", "nameTh": "ผู้คุ้มเส้นทางเกลือ", "descTh": "ชำนาญการตั้งขบวนคุ้มกันเกวียนและต้านทานการดักปล้นในหุบเขา"}, {"id": "LEG_SUB_FIELD_TINKER", "nameTh": "เตาหลอมซ่อมกลางทาง", "descTh": "ปรับแต่งและซ่อมแซมศาสตรากลางภารกิจ ลดความเสียหายเมื่อแผนผิดพลาด"}, {"id": "LEG_SUB_LEDGER_BROKER", "nameTh": "สมุดบัญชีหยก", "descTh": "คำนวณต้นทุนและช่องโหว่ของศัตรูด้วยความแม่นยำดุจลูกคิดทองคำ"}, {"id": "LEG_SUB_RELAY_COURIER", "nameTh": "ม้าเร็วส่งสาร", "descTh": "เร่งความเร็วเดินทางและฉาบฉวยตัดกำลังแนวหลังของศัตรู"}, {"id": "LEG_SUB_FERRY_PACT", "nameTh": "พันธะท่าข้ามฟาก", "descTh": "สืบทอดเจตนารมณ์ช่วยเหลือข้ามลำน้ำ ยามคับขันช่วยพาคณะถอนตัวได้อย่างปลอดภัย"}]}, "LEG_OATH_JUDGE_WARDEN": {"id": "LEG_OATH_JUDGE_WARDEN", "nameTh": "วิถีผู้คุมสัตย์สาบาน", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_VERDICT_MARK", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 29–34 (ศ.ท. 28,515–33,772) · ยุคศาลธรรมนูญสัตย์สาบานหลังโศกนาฏกรรมอวี้จิง", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "กลุ่มผู้เฒ่าและตุลาการพเนจรที่แยกตัวจากความขัดแย้งนองเลือด", "adapterTh": "หอจดหมายเหตุสำนักศึกษาไป๋ลู่ที่รวบรวมวิธีสืบพยานสองแหล่ง", "competingAccountsTh": "ฝ่ายธรรมะมองว่าเป็นศาลยุทธภพเที่ยงธรรม ขณะที่สำนักอิสระบางแห่งเกรงว่าถูกใช้เป็นเครื่องมือการเมือง", "discoverySources": ["หอจดหมายเหตุไป๋ลู่", "ศาลไกล่เกลี่ยยุทธภพ", "ศิลาจารึกคำสัตย์"]}, "subpaths": [{"id": "LEG_SUB_VOW_WITNESS", "nameTh": "พยานสัตย์สาบาน", "descTh": "ยืนหยัดเป็นพยานคำสัตย์ เสริมพลังแก่ผู้รักษาสัจจะและลงทัณฑ์ผู้ตระบัดสัตย์"}, {"id": "LEG_SUB_TRUTH_LANTERN", "nameTh": "โคมส่องรอยจริง", "descTh": "สืบสาวหลักฐานจริงเพื่อทำลายกลลวงพรางกายและเตือนภัยล่วงหน้า"}, {"id": "LEG_SUB_BLOOD_DEBT_BAILIFF", "nameTh": "ตุลาการทวงหนี้เลือด", "descTh": "ไล่ล่าผู้ก่อเหตุร้ายและทลายเกราะปราณของศัตรูที่มีค่าความแค้นสูง"}, {"id": "LEG_SUB_TRUCE_MEDIATOR", "nameTh": "ผู้ไกล่เกลี่ยสงบศึก", "descTh": "ลดความรุนแรงของความขัดแย้ง เกลี้ยกล่อมศัตรูสามัญที่อ่อนล้าให้ถอนตัว"}, {"id": "LEG_SUB_ARCHIVE_INQUISITOR", "nameTh": "ผู้ตรวจหอจดหมายเหตุ", "descTh": "ตรวจสอบประวัติคัมภีร์และปิดผนึกกระบวนท่าที่ขัดต่อธรรมเนียม"}]}, "LEG_ASHEN_KILN_ALCHEMY": {"id": "LEG_ASHEN_KILN_ALCHEMY", "nameTh": "วิถีเตาเถ้าคืนชีวิต", "grade": "LEGENDARY", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_ASHEN_GLAZE", "minEqStage": 4, "lore": {"eraTh": "ยุคที่ 11–14 (ศ.ท. 10,088–13,315) · ยุคหุบเขาโอสถเตาเถ้าและศึกปิดล้อมเมืองเตาเผาสามฤดู", "regionId": "WESTERN_BADLANDS", "inventorTh": "ช่างปั้นเครื่องเคลือบและศิษย์หลอมโอสถที่ถูกขับออกจากสำนักใหญ่", "adapterTh": "ช่างบูรณะซากศึกประจำด่านชายแดนที่นำเถ้าถ่านมาหลอมเกราะฉุกเฉิน", "competingAccountsTh": "สำนักหลอมโอสถชั้นสูงดูแคลนว่าเป็นวิชาเก็บกากของเหลือ แต่เมืองชายแดนที่รอดพ้นการปิดล้อมต่างยกย่องว่าเป็นวิถีแห่งการเอาชีวิตรอด", "discoverySources": ["เตาเผาร้างหลังศึกปิดล้อม", "ตำรากลั่นกากโอสถ", "ช่างบูรณะซากกำแพงเมือง"]}, "subpaths": [{"id": "LEG_SUB_DREG_REFINER", "nameTh": "กลั่นกากโอสถคืนฤทธิ์", "descTh": "นำกากโอสถที่หลอมพลาดมากลั่นซ้ำเป็นยาพอกและไอเพลิงรักษาสหาย"}, {"id": "LEG_SUB_CRACKED_GLAZE_WARD", "nameTh": "เกราะเคลือบเถ้าแตกสะท้อน", "descTh": "สร้างเกราะกระเบื้องเคลือบหนา เมื่อแตกจากการโจมตีหนักจะระเบิดสะเก็ดสวนกลับ"}, {"id": "LEG_SUB_RUIN_MASON", "nameTh": "ช่างบูรณะซากศึก", "descTh": "ซ่อมแซมแนวรับและค่ายกลที่ชำรุด ลดความสูญเสียของสำนักในยามกลียุค"}, {"id": "LEG_SUB_CHARCOAL_BREATH", "nameTh": "ลมหายใจถ่านมอด", "descTh": "เก็บงำความร้อนใต้เถ้าถ่านไว้รอจังหวะปะทุรุนแรงเมื่อศึกยืดเยื้อ"}, {"id": "LEG_SUB_SCAR_KILN_FORGE", "nameTh": "เตาหลอมแผลศาสตรา", "descTh": "หลอมรอยบิ่นและเศษโลหะแตกหักให้กลายเป็นคมดาบเถ้าเพลิงที่เจาะเกราะได้"}]}, "TRANS_CONSTELLATION_RELAY": {"id": "TRANS_CONSTELLATION_RELAY", "nameTh": "วิถีประสานปราณหมู่ดาว", "grade": "TRANSCENDENT", "originType": "ASCENDED_LOWER_MASTER", "kw": "KW_DAO_STAR_RELAY", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 78–84 (ศ.ท. 77,140–83,520) · ยุคหอประสานปราณหมู่ดาวและช่องเขาทัณฑ์ฟ้าแดนเหนือ", "regionId": "NORTHERN_PEAKS", "inventorTh": "ปรมาจารย์หมอทัพผู้บรรลุจุดสูงสุดโลกเบื้องล่างและข้ามม่านฟ้าไปแล้ว", "adapterTh": "ศิษย์เอกที่เฝ้าช่องเขาคุ้มกันอาจารย์ระหว่างฟ้าทัณฑ์ครั้งสุดท้าย", "competingAccountsTh": "บันทึกสองสำนักขัดแย้งกันว่าแผนภาพไตรดาราหรือสายพิณประสานใจกันแน่ที่ช่วยศิษย์รอดจากฟ้าทัณฑ์ในวันนั้น", "discoverySources": ["แผนภาพด่านปฐมพยาบาลเก่า", "รอยจารึกช่องเขาทัณฑ์ฟ้า", "ครูฝึกกู้ภัยอาวุโส"]}, "subpaths": [{"id": "TRANS_SUB_TRIAD_ANCHOR", "nameTh": "หลักปราณไตรดารา", "descTh": "ปักหลักสามตำแหน่งแบ่งเบาความเสียหายหนักและส่งต่อเกราะปราณ"}, {"id": "TRANS_SUB_HEARTSTRING_CHORD", "nameTh": "สายพิณประสานใจ", "descTh": "แปรอารมณ์และความมุ่งมั่นจริงของสหายเป็นทำนองฟื้นฟูขวัญและลดความเครียด"}, {"id": "TRANS_SUB_TRIBULATION_CANOPY", "nameTh": "ม่านดาราต้านทัณฑ์", "descTh": "กางม่านดาราคุ้มกันการโจมตีรุนแรงตามตำนานช่องเขาทัณฑ์ฟ้า"}, {"id": "TRANS_SUB_ECHO_MENDING", "nameTh": "ฟื้นฟูสะท้อนตำแหน่ง", "descTh": "ส่งต่อผลของการรักษาจากหนึ่งเป้าหมายไปยังสหายที่เชื่อมข่ายอยู่ตามสัดส่วน"}, {"id": "TRANS_SUB_STAR_VIGIL_CHAIN", "nameTh": "โซ่ดาราเฝ้าระวัง", "descTh": "เชื่อมสายตาและจังหวะระวังภัยของทั้งทีม ป้องกันการลอบโจมตีจากมุมอับ"}]}, "TRANS_FIELD_CLAUSE_SOVEREIGN": {"id": "TRANS_FIELD_CLAUSE_SOVEREIGN", "nameTh": "วิถีธรรมนูญฟ้าขีดเขต", "grade": "TRANSCENDENT", "originType": "ASCENDED_LOWER_MASTER", "kw": "KW_DAO_FIELD_CLAUSE", "minEqStage": 6, "lore": {"eraTh": "ปลายสมัยมหาจักรวรรดิเทียนกู่ (ก่อน ศ.ท.) และฟื้นฟูในยุคศาลธรรมนูญสัตย์สาบาน (ยุคที่ 29–34)", "regionId": "EASTERN_PLAINS", "inventorTh": "แม่ทัพนักกฎหมายยุคเทียนกู่ผู้ฝึกตนจนข้ามม่านฟ้าก่อนอาณาจักรแตก", "adapterTh": "ขุนศึกชายแดนที่นำกติกาสงบศึกเฉพาะจุดมาปรับใช้คุ้มกันขบวนถอนทัพ", "competingAccountsTh": "ราชสำนักตงหวงอ้างสิทธิ์สืบทอดสายตรง แต่นักค่ายกลอิสระพบหลักฐานเดียวกันสลักไว้บนศิลาด่านสองแห่งที่ไม่อยู่ในอำนาจราชสำนัก", "discoverySources": ["ศิลาธรรมนูญด่านโบราณ", "ตำราพิชัยสงครามเทียนกู่", "บันทึกการถอนทัพชายแดน"]}, "subpaths": [{"id": "TRANS_SUB_WEIGHT_OF_ARMS", "nameTh": "ธรรมนูญน้ำหนักศาสตรา", "descTh": "เพิ่มน้ำหนักการปะทะซึ่งหน้า บีบให้ศัตรูสายหลบหลีกต้องรับแรงกดดัน"}, {"id": "TRANS_SUB_SILENT_RING", "nameTh": "เขตห้ามร่ายซ้อน", "descTh": "จำกัดการร่ายท่าซ้ำต่อเนื่องในเขตแดน ตัดจังหวะสายปราณที่พึ่งพาท่าเดิม"}, {"id": "TRANS_SUB_EQUAL_GROUND", "nameTh": "ผืนดินเสมอภาค", "descTh": "ลดช่องว่างความได้เปรียบจากภูมิประเทศและบัฟพุ่งพรวด ชนะกันด้วยรากฐานจริง"}, {"id": "TRANS_SUB_BANNER_CHARTER", "nameTh": "กฎธงทัพ", "descTh": "ปักธงบัญชาการเสริมระเบียบทัพและการประสานจังหวะโจมตีของสหาย"}, {"id": "TRANS_SUB_TRUCE_BOUNDARY", "nameTh": "เส้นเขตพักรบ", "descTh": "ขีดแนวกันชนชั่วคราวเปิดโอกาสให้สหายบาดเจ็บถอนตัวและจัดขบวนใหม่"}]}, "TRANS_TEMPO_SOVEREIGN": {"id": "TRANS_TEMPO_SOVEREIGN", "nameTh": "วิถีปรมาจารย์จังหวะกาล", "grade": "TRANSCENDENT", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_TEMPO_BANK", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 39–44 (ศ.ท. 38,019–43,888) · ยุคหอกลองริมแม่น้ำและการประลองร้อยก้าวไร้เสียง", "regionId": "SOUTHERN_WATERS", "inventorTh": "นายกลองเรือรบและช่างนาฬิกาน้ำริมแม่น้ำใหญ่", "adapterTh": "ยอดฝีมือที่นำหลักการหน่วงกระแสน้ำมาประยุกต์เป็นจังหวะกระบวนท่า", "competingAccountsTh": "บางคนนึกว่าเป็นวิถีกาลเวลาจากแดนลับ แต่จารึกหอกลองเก่าพิสูจน์ว่าเกิดจากการจับจังหวะฝีพายและสายน้ำจริงในโลกเบื้องล่าง", "discoverySources": ["จารึกหอกลองริมแม่น้ำ", "บันทึกแผนสำรองกองเรือ", "ครูฝึกจังหวะกลองศึก"]}, "subpaths": [{"id": "TRANS_SUB_DEFERRED_CURRENT", "nameTh": "สายน้ำรอผล", "descTh": "เก็บปราณไว้ปลายกระแสแล้วปล่อยผลเมื่อเงื่อนไขในสนามเกิดขึ้นจริง"}, {"id": "TRANS_SUB_DRUM_CADENCE", "nameTh": "จังหวะกลองศึก", "descTh": "กำหนดจังหวะรุกพร้อมเพรียงให้สหายเข้าโจมตีอย่างต่อเนื่อง"}, {"id": "TRANS_SUB_STILL_INTERVAL", "nameTh": "ช่องว่างระหว่างลมหายใจ", "descTh": "แทรกตัวเข้าโจมตีในเสี้ยววินาทีที่ศัตรูเปลี่ยนท่าหายใจ"}, {"id": "TRANS_SUB_COUNTER_BEAT", "nameTh": "ตีตัดจังหวะ", "descTh": "ทำลายจังหวะร่ายท่าใหญ่ของศัตรูและยืดคูลดาวน์กระบวนท่า"}, {"id": "TRANS_SUB_SEASON_TIDE", "nameTh": "กระแสน้ำเปลี่ยนฤดู", "descTh": "ปรับจังหวะการฟื้นฟูของคณะให้สอดคล้องกับกระแสศึกยาวนาน"}]}, "TRANS_SEALKEEPER_FORBIDDEN_KEY": {"id": "TRANS_SEALKEEPER_FORBIDDEN_KEY", "nameTh": "วิถีผู้ถือกุญแจผนึก", "grade": "TRANSCENDENT", "originType": "LOWLY_UPPER_WORLD", "kw": "KW_DAO_SEAL_KNOT", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 29–34 (ศ.ท. 28,515–33,772) · ยุคหอผู้ถือกุญแจผนึกทั้งเก้าและซากคลังโบราณ", "regionId": "WESTERN_BADLANDS", "inventorTh": "ปมเชือกผูกหีบสินค้าแตกหักง่ายของพนักงานคลังชั้นผู้น้อยในโลกเบื้องบน", "adapterTh": "นักยันต์โลกเบื้องล่างที่ตัดขั้นตอนใช้ปราณสูงออกแล้วดัดแปลงเป็นผนึกกักเก็บที่ควบคุมได้", "competingAccountsTh": "สองสำนักยันต์ถกเถียงกันไม่จบว่าควรถ่ายระบายไออันตรายในปมผนึกทิ้งกลางทางหรือถือไปส่งผู้เชี่ยวชาญ", "discoverySources": ["เศษป้ายคลังสินค้าโบราณ", "สำนักยันต์ผนึกชายแดน", "หอเก็บวัตถุต้องห้าม"]}, "subpaths": [{"id": "TRANS_SUB_CARGO_KNOT", "nameTh": "ปมผนึกคลังโบราณ", "descTh": "ใช้ปมเชือกคลังโบราณดัดแปลงกักเก็บและสะกดกระบวนท่าศัตรูอย่างมั่นคง"}, {"id": "TRANS_SUB_VENTING_WARD", "nameTh": "ผนึกระบายไอพิษ", "descTh": "เลือกปล่อยระบายแรงดันและไอพิษออกจากผนึกอย่างปลอดภัยเพื่อปกป้องสหาย"}, {"id": "TRANS_SUB_KEYBEARER_LOCK", "nameTh": "กุญแจล็อกกระบวน", "descTh": "สะกดจุดเชื่อมต่อท่าไม้ตายของคู่ต่อสู้ให้ใช้การไม่ได้ชั่วคราว"}, {"id": "TRANS_SUB_TABOO_DAMPER", "nameTh": "เกราะคุมวิชาต้องห้าม", "descTh": "ลดทอนแรงตีกลับจากวิชาต้องห้ามและเปลี่ยนเป็นเกราะปราณคุ้มกาย"}, {"id": "TRANS_SUB_RELIC_CAGE", "nameTh": "กรงผนึกศาสตรา", "descTh": "ตรึงอานุภาพศาสตราวิเศษของศัตรูให้แสดงฤทธิ์ได้ลดลงชั่วคราว"}]}, "TRANS_PRIMAL_VORTEX_MIRROR": {"id": "TRANS_PRIMAL_VORTEX_MIRROR", "nameTh": "วิถีกระจกสะท้อนหมื่นวิชา", "grade": "TRANSCENDENT", "originType": "ASCENDED_LOWER_MASTER", "kw": "KW_DAO_MIRROR_ECHO", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 63 (ศ.ท. 62,412) · ยุคชุมนุมหอคัมภีร์ห้าสำนักและคืนแตกสลายงานประมูลเจ็ดตะเกียง", "regionId": "EASTERN_PLAINS", "inventorTh": "อาลักษณ์พเนจรที่รวบรวมบันทึกวิชาต่างสำนักข้ามสามชั่วคนก่อนบรรลุและข้ามม่านฟ้า", "adapterTh": "ศิษย์หอคัมภีร์ที่นำเศษบันทึกไม่ครบชุดมาต่อเติมเป็นเคล็ดกระจกนิ่ง", "competingAccountsTh": "หอคัมภีร์หลายแห่งต่างถือเศษสำเนาคนละบทและโต้เถียงกันว่าบทใดคือต้นฉบับก่อนอาจารย์ขึ้นสู่เบื้องบน", "discoverySources": ["บันทึกข้ามรุ่นหอคัมภีร์", "กระจกทองแดงจารึกอักขระ", "ศิษย์อาลักษณ์พเนจร"]}, "subpaths": [{"id": "TRANS_SUB_STILL_MIRROR", "nameTh": "กระจกนิ่งสะท้อนปราณ", "descTh": "รักษาจิตใจให้นิ่งดั่งผิวน้ำเพื่อสะท้อนส่วนหนึ่งของแรงโจมตีกลับคืน"}, {"id": "TRANS_SUB_VORTEX_SIPHON", "nameTh": "วังวนเบี่ยงกระแส", "descTh": "หมุนวนปราณเบี่ยงทิศทางแรงปะทะและฟื้นฟูปราณส่วนหนึ่งให้ตนเอง"}, {"id": "TRANS_SUB_LINEAGE_NOTE", "nameTh": "บันทึกวิถีข้ามรุ่น", "descTh": "ต่อยอดบทเรียนจากผู้ฝึกต่างรุ่นให้ประสานงานกันได้เกินกว่ากำลังคนเดียว"}, {"id": "TRANS_SUB_ELEMENT_MIMIC", "nameTh": "จำลองธาตุศัตรู", "descTh": "ปรับธาตุปราณตามการโจมตีล่าสุดที่พบเพื่อตอบโต้จุดอ่อนของศัตรู"}, {"id": "TRANS_SUB_SHATTER_GLASS", "nameTh": "กระจกแตกคืนรูป", "descTh": "จงใจสลายเกราะกระจกที่สะสมไว้ให้แตกเป็นคมแสงเจาะเกราะศัตรู"}]}, "TRANS_DYNASTIC_MANDATE_WEAVER": {"id": "TRANS_DYNASTIC_MANDATE_WEAVER", "nameTh": "วิถีทอชะตาแผ่นดิน", "grade": "TRANSCENDENT", "originType": "LOCAL_LOWER_HISTORY", "kw": "KW_DAO_MANDATE_THREAD", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 29–34 และยุควัฏจักรผลัดแผ่นดินหลังมหาจักรวรรดิเทียนกู่", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "บัณฑิตสันโดษผู้รอดชีวิตจากการล่มสลายของสามอาณาจักรยุคหลังเทียนกู่", "adapterTh": "อาลักษณ์ราชสำนักและผู้ประคองราษฎร์ที่แปรบทเรียนประวัติศาสตร์เป็นวิถีบำเพ็ญ", "competingAccountsTh": "ราชสำนักบางแห่งเกรงว่าผู้ฝึกวิถีนี้จะแทรกแซงการเมือง แต่บันทึกเดิมย้ำชัดว่าวิถีนี้เป็นเพียงการอ่านกระแสโลกและประคองผู้คนมิใช่การยึดครองบัลลังก์", "discoverySources": ["พงศาวดารสามราชวงศ์", "ศาลากลางเมืองยามกลียุค", "บันทึกอาลักษณ์สันโดษ"]}, "subpaths": [{"id": "TRANS_SUB_COURT_CHRONICLER", "nameTh": "อาลักษณ์ชะตาราชสำนัก", "descTh": "บันทึกและวิเคราะห์ความเปลี่ยนแปลงของราชสำนัก เสริมความแม่นยำและการทูต"}, {"id": "TRANS_SUB_HEGEMON_BALANCE", "nameTh": "ตราชั่งคานมหาอำนาจ", "descTh": "ต้านทานศัตรูที่มีพลังเหนือกว่า ลดแรงกดดันจากฝ่ายที่บุกรุกเกินกำลัง"}, {"id": "TRANS_SUB_TURMOIL_SHEPHERD", "nameTh": "ผู้ประคองราษฎร์ยามกลียุค", "descTh": "ยิ่งแผ่นดินตกอยู่ในกลียุค ยิ่งเสริมความอึดและการคุ้มครองสหายได้แข็งแกร่ง"}, {"id": "TRANS_SUB_SECT_CORNERSTONE", "nameTh": "ศิลาฤกษ์สืบสำนัก", "descTh": "เป็นหลักยึดมั่นคงให้สำนัก ช่วยประคองขวัญและลดความแตกแยกภายใน"}, {"id": "TRANS_SUB_VEIL_WITNESS", "nameTh": "พยานขอบม่านฟ้า", "descTh": "เฝ้าสังเกตกฎเกณฑ์ขอบม่านฟ้าอย่างถ่อมตน เสริมสติปัญญาและเตรียมความพร้อมสู่ด่านทัณฑ์ฟ้า"}]}, "FALLEN_STAR_DEFIANCE": {"id": "FALLEN_STAR_DEFIANCE", "nameTh": "วิถีดาราคล้อยทวนชะตา", "grade": "TRANSCENDENT", "originType": "EPOCH_101_YEAR10_AWAKENING", "year10Locked": true, "kw": "KW_DAO_FALLEN_STAR", "minEqStage": 6, "lore": {"eraTh": "ยุคที่ 101 ปีที่ 10 · มหาศึกดาราคล้อยและรอยจารึกเนินเถ้าดารา", "regionId": "CENTRAL_HEARTLAND", "inventorTh": "ผู้ตื่นรู้ท่ามกลางมหาภัยพิบัติดาราคล้อยผู้ไม่ยอมจำนนต่อลิขิตฟ้า", "adapterTh": "หอจดหมายเหตุทวีปและยอดฝีมือผู้รอดชีวิตที่รวบรวมเศษศิลาจารึกหลังศึกปีที่ 10", "competingAccountsTh": "สำนักใหญ่บางแห่งหวาดเกรงว่าเป็นวิถีทวนชะตาต้องห้าม ขณะที่ผู้รอดชีวิตจากมหาศึกยืนยันว่าเป็นมรดกแห่งการประคองชีวิตและทวงคืนความยุติธรรม", "discoverySources": ["เศษศิลาจารึกเนินเถ้าดารา", "บันทึกมหาศึกดาราคล้อยปีที่ ๑๐", "สายทวนดาราและหอจดหมายเหตุทวีป"]}, "subpaths": [{"id": "FALLEN_STAR_PRESSURE", "nameTh": "สายดาราคล้อยทับนภา", "descTh": "แปรแรงโน้มถ่วงดาราคล้อยเป็นแรงกดทับข่มศัตรูทั้งสนาม"}, {"id": "STAR_SPEAR_OATH", "nameTh": "สายทวนดาราพิทักษ์สัตย์", "descTh": "ยึดมั่นสัตย์สาบานกลางสมรภูมิ แทงทวนทะลวงแนวหน้าเพื่อคุ้มครองสหาย"}, {"id": "PEAR_BLOSSOM_MERCY", "nameTh": "สายกิ่งสาลี่ทอเมตตา", "descTh": "ผสานปราณกิ่งสาลี่ขาวเยียวยาชีพจรและประคองผู้บาดเจ็บท่ามกลางเถ้าดารา"}, {"id": "MYRIAD_TABLET_BLADE", "nameTh": "สายดาบหมื่นป้ายทวงหนี้ฟ้า", "descTh": "รวบรวมเจตจำนงแห่งผู้ล่วงลับฟาดฟันทวงคืนหนี้เลือดและความเป็นธรรม"}, {"id": "STAR_FURNACE_PUPPET", "nameTh": "สายเตาดารากลืนชีพจร", "descTh": "ควบแน่นแกนเตาดาราและหุ่นกลปราณควบคุมพื้นที่ศึกอย่างเยือกเย็น"}, {"id": "ECLIPSE_SHADOW_OPPORTUNIST", "nameTh": "สายเงาสุริยคราสชิงวาสนา", "descTh": "แฝงเร้นในเงาคราส ฉกฉวยจังหวะพลิกผันชะตาและช่วงชิงความได้เปรียบ"}], "subPaths": [{"id": "FALLEN_STAR_PRESSURE", "nameTh": "สายดาราคล้อยทับนภา"}, {"id": "STAR_SPEAR_OATH", "nameTh": "สายทวนดาราพิทักษ์สัตย์"}, {"id": "PEAR_BLOSSOM_MERCY", "nameTh": "สายกิ่งสาลี่ทอเมตตา"}, {"id": "MYRIAD_TABLET_BLADE", "nameTh": "สายดาบหมื่นป้ายทวงหนี้ฟ้า"}, {"id": "STAR_FURNACE_PUPPET", "nameTh": "สายเตาดารากลืนชีพจร"}, {"id": "ECLIPSE_SHADOW_OPPORTUNIST", "nameTh": "สายเงาสุริยคราสชิงวาสนา"}]}});
   const LD_IDS = Object.freeze(Object.keys(LD_PROVENANCE));
   const LD_LEG_IDS = Object.freeze(LD_IDS.filter(k => LD_PROVENANCE[k].grade === 'LEGENDARY'));
   const LD_TRANS_IDS = Object.freeze(LD_IDS.filter(k => LD_PROVENANCE[k].grade === 'TRANSCENDENT'));
@@ -15542,12 +15575,13 @@
       if (!npc.daoDiscoveries || typeof npc.daoDiscoveries !== 'object') npc.daoDiscoveries = {};
       if (npc.daoDiscoveries[pathId]) return false;
       const prov = LD_PROVENANCE[pathId];
+      if (prov.year10Locked && !(W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked)) return false;
       npc.daoDiscoveries[pathId] = {
         pathId,
         grade: prov.grade,
         discoveredDay: W.day || 0,
         sourceKind: sourceKind || 'archive',
-        evidenceTh: evidenceTh || (prov.lore.discoverySources && prov.lore.discoverySources[0]) || 'บันทึกโบราณ',
+        evidenceTh: evidenceTh || (prov.lore && prov.lore.discoverySources && prov.lore.discoverySources[0]) || 'บันทึกโบราณ',
         decision: 'PENDING'
       };
       const root = CULT.LEGENDARY_DAO.ensureWorldState(W);
@@ -15565,6 +15599,9 @@
     evaluateNpcAdoption(W, npc, pathId) {
       if (!W || !npc || !LD_PROVENANCE[pathId]) return { decision: 'DECLINE', reasonTh: 'ข้อมูลไม่ครบถ้วน' };
       const prov = LD_PROVENANCE[pathId];
+      if (prov.year10Locked && !(W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked)) {
+        return { decision: 'DECLINE', reasonTh: 'มหาวิถีนี้ยังไม่ปรากฏร่องรอยในยุคสมัยปัจจุบัน' };
+      }
       const disc = npc.daoDiscoveries && npc.daoDiscoveries[pathId];
       if (!disc) return { decision: 'DECLINE', reasonTh: 'ยังไม่เคยพบหลักฐานหรือผู้ถ่ายทอดของวิถีนี้' };
       if (npc.cult && npc.cult.path === pathId) return { decision: 'ADOPT', reasonTh: 'กำลังบำเพ็ญวิถีนี้อยู่แล้ว' };
@@ -15582,7 +15619,8 @@
 
       // Gate: Transcendent requires mature cultivation (eqStage >= 6); Legendary >= 4 (or rare prodigy >= 3 with manual)
       const earlyOpening = prov.grade === 'LEGENDARY' && disc.sourceKind === 'manual' && comp >= 68;
-      const reqStage = earlyOpening ? 3 : prov.minEqStage;
+      const baseMinStage = Number.isFinite(prov.minEqStage) ? prov.minEqStage : (prov.grade === 'TRANSCENDENT' ? 6 : 4);
+      const reqStage = earlyOpening ? 3 : baseMinStage;
       if (eqStage < reqStage) {
         disc.decision = 'STUDY';
         return { decision: 'STUDY', reasonTh: 'ตบะยังไม่ถึงระดับที่รองรับหลักการของ「' + prov.nameTh + '」(ต้องเทียบเท่าขั้น ' + reqStage + ') จึงเก็บไว้ศึกษาต่อ' };
@@ -15673,11 +15711,15 @@
         if (candidates.length > 0) {
           const npc = candidates[detHash370(seed + ':ld_npc:m' + monthIdx) % candidates.length];
           const eq = CULT.equivalentStage(npc.cult);
-          const pool = eq >= 6 ? LD_IDS : LD_LEG_IDS;
-          const pid = pool[detHash370(seed + ':ld_pid:m' + monthIdx + ':' + npc.id) % pool.length];
-          const srcKind = ((npc.expCount || 0) > 0 || (npc.lastTrip && npc.lastTrip > 0)) ? 'expedition_lore' : 'archive';
-          if (CULT.LEGENDARY_DAO.recordDiscovery(W, npc, pid, srcKind)) {
-            CULT.LEGENDARY_DAO.evaluateNpcAdoption(W, npc, pid);
+          const path59Unlocked = !!(W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+          const rawPool = eq >= 6 ? LD_IDS : LD_LEG_IDS;
+          const pool = rawPool.filter(k => !(LD_PROVENANCE[k] && LD_PROVENANCE[k].year10Locked && !path59Unlocked));
+          if (pool.length > 0) {
+            const pid = pool[detHash370(seed + ':ld_pid:m' + monthIdx + ':' + npc.id) % pool.length];
+            const srcKind = ((npc.expCount || 0) > 0 || (npc.lastTrip && npc.lastTrip > 0)) ? 'expedition_lore' : 'archive';
+            if (CULT.LEGENDARY_DAO.recordDiscovery(W, npc, pid, srcKind)) {
+              CULT.LEGENDARY_DAO.evaluateNpcAdoption(W, npc, pid);
+            }
           }
         }
       }

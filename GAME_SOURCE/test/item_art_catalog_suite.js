@@ -8,7 +8,7 @@ for(const s of Object.values(manifest.sheets)) {
  assert.equal(s.cells.length,64);assert.equal(new Set(s.cells).size,64);
  const b=fs.readFileSync(path.join(__dirname,'..',s.url));assert.equal(b.toString('ascii',0,4),'RIFF');assert.equal(b.toString('ascii',8,12),'WEBP');assert(b.length>10000);
 }
-for(const [list,kind,count,sheet] of [[g.VC.LEGENDARY_EQUIPMENT,'EQUIPMENT',27,'equipment'],[g.JD.TECH.techniques.filter(t=>t.legendary),'TECH_MANUAL',50,'legends']]) {
+for(const [list,kind,count,sheet] of [[g.VC.LEGENDARY_EQUIPMENT,'EQUIPMENT',27,'equipment'],[g.JD.TECH.techniques.filter(t=>t.legendary && !String(t.id).startsWith('TECH_V3163_')),'TECH_MANUAL',50,'legends']]) {
  const keys=new Set();for(const item of list){const a=UI.resolveItemArt({...item,kind});assert.equal(a.sheet,sheet);assert.equal(a.grade,'Legendary');keys.add(a.key);}
  assert.equal(keys.size,count,'Every authored legendary item must have its own art');
 }

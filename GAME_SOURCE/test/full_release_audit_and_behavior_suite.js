@@ -35,6 +35,7 @@ console.log('===================================================================
 
   // GAP-01: Lifespan includes Transcendent Elixir & Sovereign Mantra bonuses
   const life0 = CULT.lifespan(master);
+  ECO.add(W, 'PILL_TR_PURE_01_HEAVEN_DEFYING_GENESIS_ELIXIR', 1);
   ECO.consumeTranscendentPill(W, master, 'PILL_TR_PURE_01_HEAVEN_DEFYING_GENESIS_ELIXIR');
   const life1 = CULT.lifespan(master);
   assert.ok(life1 > life0, 'Transcendent Elixir must increase CULT.lifespan(npc)');
@@ -85,6 +86,7 @@ console.log('===================================================================
 
   // GAP-08: AI.kill crystallizes Pill-Relic when cultivator with transcendentElixirMarks dies
   const markedDisc = W.npcs[2];
+  ECO.add(W, 'PILL_TR_PURE_01_HEAVEN_DEFYING_GENESIS_ELIXIR', 1);
   ECO.consumeTranscendentPill(W, markedDisc, 'PILL_TR_PURE_01_HEAVEN_DEFYING_GENESIS_ELIXIR');
   const relicBefore = W.sect.stock['MAT_TR_ALC_10_SOVEREIGN_EMPEROR_DRAGON_QI_BLOOD'] || 0;
   AI.kill(W, markedDisc, 'สละชีพทดสอบพระธาตุโอสถ');

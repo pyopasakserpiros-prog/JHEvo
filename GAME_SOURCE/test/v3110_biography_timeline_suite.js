@@ -35,7 +35,7 @@ function run() {
     const idxHtml = fs.readFileSync(path.join(GS, 'index.html'), 'utf8');
     const scriptMatches = idxHtml.match(/<script\b[^>]*>/gi) || [];
     assert.strictEqual(scriptMatches.length, 40, 'Must preserve exact 40 script tags');
-    assert.ok(/v3\.(11|12|13|14|15)\./.test(idxHtml), 'index.html title must reflect v3.11.0');
+    assert.ok(/v3\.(1[1-9]|[2-9]\d)\./.test(idxHtml), 'index.html title must reflect v3.11.0');
   });
 
   const W = ctx.SIM.create({ seed: 31101, sectName: 'สำนักเมฆาหยก', mode: 'balanced' });

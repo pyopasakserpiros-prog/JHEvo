@@ -3,7 +3,7 @@ const assert=require('assert'),g=require('./load');require('../js/render');
 const {Render:R,SK,SIM,COMBAT,STATS,CULT}=g;
 function recorder(){let depth=0;const ops=[];const ctx=new Proxy({globalAlpha:1},{get(o,k){if(k in o)return o[k];return(...args)=>{if(k==='save')depth++;if(k==='restore')depth--;for(const a of args)if(typeof a==='number')assert(Number.isFinite(a),k+' must be finite');ops.push([k,...args]);};},set(o,k,v){o[k]=v;ops.push([k,v]);return true;}});return{ctx,ops,balanced:()=>assert.equal(depth,0)};}
 function view(W){return Object.assign({W,t:.4,opts:{quality:'high'},cam:{x:120*16,y:70*16,z:1},vw:1000,vh:700,castClock:0,castLastTime:null,castSeen:new Map(),castActive:new Map(),npcPos:n=>n},R.methods);}
-assert.equal(Object.keys(R.LEGENDARY_SCENES).length,47);assert.equal(Object.keys(R.LEGENDARY_RELIC_SCENES).length,27);
+assert.equal(Object.keys(R.LEGENDARY_SCENES).length,59);assert.equal(Object.keys(R.LEGENDARY_RELIC_SCENES).length,58);
 assert.equal(Object.keys(SK.COMMON_VFX_CATALOG).length,30);assert.equal(Object.keys(SK.T3_VFX_CATALOG).length,24);assert.equal(Object.keys(SK.SIGNATURE_VFX_CATALOG).length,45);
 assert.equal(SK.NONLEGENDARY_VFX_BUDGET[7].planned,false);assert(SK.NONLEGENDARY_VFX_BUDGET[7].rMax<R.LEGENDARY_APEX_BUDGET.radiusMin);
 const W=SIM.create('legendary-apex'),r=view(W),phases=[.08,.34,.56,.9];

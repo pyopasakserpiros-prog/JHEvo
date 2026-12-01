@@ -1073,9 +1073,11 @@
         }
       });
     }
+    const fseUnlocked = !!(W && W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
     const allTechs = M && M.discoverableTechniques ? M.discoverableTechniques({}) : [...JD.TECH.techniques, ...JD.TECH.mantras];
     allTechs.forEach(t => {
       if (!t || !t.legendary) return;
+      if (t.year10Locked && !fseUnlocked) return;
       if (t.innateOnly || (M && M.isInnateTech && M.isInnateTech(t))) return;
       const claimed = VC && VC.isTargetAlreadyClaimed
         ? VC.isTargetAlreadyClaimed(W, { unique: true, targetKind: 'TECH_MANUAL', targetId: t.id })

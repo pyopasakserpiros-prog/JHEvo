@@ -35,10 +35,10 @@ function run() {
     const idxHtml = fs.readFileSync(path.join(GS, 'index.html'), 'utf8');
     const scriptMatches = idxHtml.match(/<script\b[^>]*>/gi) || [];
     assert.strictEqual(scriptMatches.length, 40, 'Must preserve exact 40 script tags');
-    assert.ok(/v3\.(12|13|14|15)\./.test(idxHtml), 'index.html title must reflect v3.12.x');
+    assert.ok(/v3\.(1[2-9]|[2-9]\d)\./.test(idxHtml), 'index.html title must reflect v3.12.x');
 
     const ps = fs.readFileSync(path.join(ROOT, 'project_status_and_ai_onboarding.md'), 'utf8');
-    assert.ok(/JS2 v3\.(12|13|14|15)\./.test(ps), 'project_status_and_ai_onboarding.md must be updated to JS2 v3.12.x');
+    assert.ok(/JS2 v3\.(1[2-9]|[2-9]\d)\./.test(ps), 'project_status_and_ai_onboarding.md must be updated to JS2 v3.12.x');
     for (const pr of [
       'TWO_SPECS_BUGFIX_AUDIT_JS2_V3_9_9.md',
       'CHRONICLE_REPORTING_OVERHAUL_JS2_V3_10_0.md',

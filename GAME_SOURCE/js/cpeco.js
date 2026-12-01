@@ -72,7 +72,10 @@
   CPE.priceOf = (W, id) => {
     const c = CPE.S(W); let base = ECO.base(id);
     const r = id.startsWith('P:') ? ECO.recipeById[id.slice(2)] : recipeByOutput[id];
-    if (r) base = Math.max(base, ECO.inputCost(W, r) * 0.45 / (r.yield || 1));
+    if (r) {
+      const inFloor = ECO.inputCost(W, r) * 0.45 / (r.yield || 1);
+      base = Math.max(base, (r.outType === 'PILL' && (r.tier || 1) <= 1) ? Math.min(inFloor, 30) : inFloor);
+    }
     const raw = Math.round(base * 0.9 * c.price * c.markup * clamp(Math.pow(CPE.scarcity(W, id), 0.5), 0.8, 1.6));
     const minNoArb = Math.ceil(CPE.reward(W, id, 1) * 1.3) + 2;
     return Math.max(2, minNoArb, raw);
@@ -1116,6 +1119,7 @@
   };
   function neededPersonalPillEffect(n) {
     if (!n || !n.inv) return null;
+    if (CULT && (CULT.isAbstainingFromPills ? CULT.isAbstainingFromPills(n) : ((n.voluntaryVows && n.voluntaryVows.VOW_NO_MEDICINE && n.voluntaryVows.VOW_NO_MEDICINE.active) || (n.daoOath && n.daoOath.upheld && n.daoOath.id === 'VOW_ABSTAIN_PILLS')))) return null;
     const hasCr = !!(n.inv.craftedPills && n.inv.craftedPills.length);
     let hasP = false;
     if (n.inv.pills) { for (const _k in n.inv.pills) { hasP = true; break; } }

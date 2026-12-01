@@ -11,6 +11,8 @@ Regional forms use existing `CULT.petStatBonuses` role and command weights plus 
 
 Mythic lineage assistance is conditional through `COMBAT.applyLineageCompanion` and `COMBAT.lineageAssistPower`. Preserve Kunpeng distance, fox enemy debuff, Qilin injured ally, and Bai Ze cleansing gates. Higher grades gain impact while using more fatigue and cooldown. See [lineage report](../../../PATCH_REPORTS/MYTHIC_COMPANION_LINEAGES_JS2_V2_6_0.md).
 
+> **JS2 v3.17.0 Combat & VFX Sync:** `executeAcupointStrike` requires non-null `sideC && sideT` before treating `caster` and `target` as allies. Path #59 (`FALLEN_STAR_DEFIANCE`) is wired into `SK.PATH_PRIMARY_SIGNATURE_VFX`, `SK.resolveT4Vfx`, `SK.resolveT2Vfx`, and distinct variant sigils in `Render.methods.drawLegendaryArtVfx` (`js/render.js`). In `js/sect.js`, `SECT.areBloodRelatives` is unified (no duplicate override) and companion eligibility helper is `SECT.canBindCompanions` (`{ ok, reason }`), preserving boolean `SECT.canRomance`.
+
 > **Current baseline 4.0.0 (updated from 2.0.28–3.6.0):** This project-specific skill contains historical material from earlier versions. The targeted corrections below do not certify every older formula or API. Before implementing, verify the relevant behavior against current source and tests; use `project_status_and_ai_onboarding.md` for the current feature inventory and `AGENTS.md` for project rules.
 
 ## Purpose

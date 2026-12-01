@@ -420,7 +420,6 @@
     deathlessFrame: { id: 'deathlessFrame', name: 'กายไร้ชีพลุกขึ้นสู้', icon: '💀', kind: 'buff', defaultDur: 10, p: { atk: 0.20, def: -0.10 }, f: { pen: 10 }, descTh: 'ฝืนสังขารลุกขึ้นสู้ต่อแม้บาดเจ็บปางตาย เพิ่มพลังโจมตี +20% และเจาะเกราะ +10' },
     parryCounter: { id: 'parryCounter', name: 'ปัดป้องสะท้อนคม', icon: '⚔️', kind: 'offense', defaultDur: 45, p: { atk: 0.20, def: 0.18 }, f: { crit: 18, critDmg: 24, pen: 18 }, descTh: 'ตั้งการ์ดอิไอปัดป้องการโจมตีประชิดและสวนกลับด้วยคมดาบคริติคอลทันที' },
     sanityStrain: { id: 'sanityStrain', name: 'จิตใจปั่นป่วนนอกมิติ', icon: '👁️‍🗨️', kind: 'offense', defaultDur: 45, p: { matk: 0.38, def: -0.10 }, f: { pen: 24, crit: 15, critDmg: 25 }, descTh: 'สังเวยสติสัมปชัญญะรับพลังนอกมิติ เพิ่ม MATK +38% และเจาะเกราะ +24%' },
-    ironSkin: { id: 'ironSkin', name: 'กายาเหล็กไหล', icon: '🛡️', kind: 'defense', defaultDur: 45, p: { def: 0.25, mdef: 0.16, hp: 0.08 }, f: { tenacity: 18 }, descTh: 'แปรสภาพผิวหนังและกระดูกประดุจเหล็กไหล เพิ่มป้องกันและต้านทานสถานะ' },
     astralShield: { id: 'astralShield', name: 'เกราะแรงกดดาราคล้อย', icon: '🌌', kind: 'shield', defaultDur: 45, p: { def: 0.20, mdef: 0.22, atk: 0.10 }, f: { pen: 10 }, shieldPct: 0.18, descTh: 'ดึงน้ำหนักดาราคล้อยโอบล้อมกายเป็นโล่ปราณ เพิ่มป้องกันและเจาะเกราะ' },
     bloodFury: { id: 'bloodFury', name: 'เปลวโลหิตทวงฟ้า', icon: '🔥', kind: 'offense', defaultDur: 40, p: { atk: 0.24, def: -0.06 }, f: { crit: 12, critDmg: 22, pen: 14 }, descTh: 'เร่งเปลวโลหิตทวงความเป็นธรรม เพิ่มโจมตี คริ และเจาะเกราะอย่างรุนแรง' },
     pacify: { id: 'pacify', name: 'สงบจิตสังหาร', icon: '🌸', kind: 'debuff', defaultDur: 30, p: { atk: -0.18, matk: -0.18 }, f: { crit: -12 }, descTh: 'ละอองกลีบสาลี่ขาวสลายเจตนาสังหาร ลดพลังโจมตีและอัตราคริของเป้าหมาย' }
@@ -1405,7 +1404,7 @@
     const computeV = v || ST.get(n);
     if (!v && n._cs && n._cs.v === computeV && n._cs.rating !== undefined) return n._cs.rating;
     const L = n.foe ? n.power : CULT.stageInfo(n).combatPower, off = Math.max(computeV.atk, computeV.matk), aref = L * 0.6;
-    const offE = off * (1 + computeV.crit / 100 * (computeV.critDmg / 100 - 1)) * (0.6 + 0.4 * computeV.cast / 100) * (1 + computeV.pen / 150) * (0.85 + 0.15 * clamp(computeV.acc / (L * 0.55), 0.5, 2));
+    const offE = off * (1 + computeV.crit / 100 * (computeV.critDmg / 100 - 1)) * (0.6 + 0.4 * computeV.cast / 100) * (1 + computeV.pen / 150) * (0.85 + 0.15 * clamp(computeV.acc / Math.max(1, L * 0.55), 0.5, 2));
     const hpE = computeV.hp * (1 + 0.8 * ((computeV.def + computeV.mdef) / 2) / Math.max(1, aref)) * (1 + 0.25 * computeV.eva / Math.max(1, L * 0.55));
     const bloodMult = (!n.foe && n.bloodlineTrait && Number.isFinite(n.bloodlineTrait.combatPowerBonus)) ? (1 + n.bloodlineTrait.combatPowerBonus) : 1;
     const scarMult = (!n.foe && Array.isArray(n.daoScars) && n.daoScars.length) ? (1 + Math.min(0.24, n.daoScars.reduce((sum, sc) => sum + ((sc && sc.combatPowerBonus) || 0), 0))) : 1;

@@ -104,23 +104,28 @@
     if (matById[id]) { const v = matById[id].value || matById[id].price || 10; _baseValCache[id] = v; return v; }
     if (id.startsWith('P:')) {
       const direct = ECO.getItem ? ECO.getItem(id) : itemById[id];
-      if (direct && Number.isFinite(direct.value)) { _baseValCache[id] = direct.value; return direct.value; }
       const raw = stripWildcardSuffix(id.slice(2));
       const r = recipeById[raw] || recipeByOutItemId[raw];
+      if (direct && Number.isFinite(direct.value) && !(r && r.outType === 'PILL' && (r.tier || 1) <= 3)) { _baseValCache[id] = direct.value; return direct.value; }
       if (r) {
-        if (r.outItemId && itemById[r.outItemId]) {
-          const v = ECO.base(r.outItemId);
-          _baseValCache[id] = v;
-          return v;
-        }
-        const fVal = 14 * Math.pow(2.05, r.tier - 1);
-        let v = fVal;
+        const fVal = 14 * Math.pow(2.05, (r.tier || 1) - 1);
+        let inCost = 0;
         if (Array.isArray(r.inputs) && r.inputs.length) {
-          let inCost = 0;
           for (const inp of r.inputs) {
             const mv = matById[inp.matId || inp.id];
             inCost += ((mv && (mv.value || mv.price)) || 8) * (inp.count || inp.qty || 1);
           }
+        }
+        let v;
+        if (r.outItemId && itemById[r.outItemId]) {
+          v = ECO.base(r.outItemId);
+          if (r.outType === 'PILL' && (r.tier || 1) <= 3) {
+            v = Math.min(v, Math.round(fVal * 2.0));
+          } else if (inCost > 0 && (r.tier || 1) >= 4) {
+            v = Math.max(v, Math.round(inCost * 1.15));
+          }
+        } else {
+          v = fVal;
           if (inCost > 0 && (r.tier || 1) >= 4) v = clamp(v, Math.round(inCost * 1.15), Math.round(inCost * 1.60));
         }
         _baseValCache[id] = v;
@@ -1303,9 +1308,6 @@
   };
   ECO.usePill = (W, npc, key) => {
     const quality = ECO.pillQuality(W, key); if (!ECO.pillInfo(key) || !ECO.take(W, key, 1)) return null;
-    if (npc && npc.voluntaryVows && npc.voluntaryVows.VOW_NO_MEDICINE && npc.voluntaryVows.VOW_NO_MEDICINE.active && g.CULT && g.CULT.VOLUNTARY_VOWS && g.CULT.VOLUNTARY_VOWS.violateVow) {
-      g.CULT.VOLUNTARY_VOWS.violateVow(W, npc, 'VOW_NO_MEDICINE', 'ใช้โอสถ ' + key + ' ระหว่างถือสัตย์งดพึ่งโอสถ');
-    }
     if (npc && npc.voluntaryVow && npc.voluntaryVow.active && npc.voluntaryVow.id === 'VOW_NO_PILL' && npc.act && npc.act.id === 'fight' && g.CULT && g.CULT.MARTIAL_VOWS && g.CULT.MARTIAL_VOWS.recordBreach) {
       g.CULT.MARTIAL_VOWS.recordBreach(W, npc, 'PILL_IN_COMBAT');
     }
@@ -3899,7 +3901,7 @@
     if (wFrom.kind === 'sect' && !isInternal) W.sect.expense = (W.sect.expense || 0) + moved;
     if (wTo.kind === 'sect' && !isInternal) W.sect.income = (W.sect.income || 0) + moved;
     if ((wFrom.kind === 'sect' || wTo.kind === 'sect') && opts.why) {
-      if (W.sect && Array.isArray(W.sect.ledger)) W.sect.ledger.push({ t: W.t || 0, d: W.day || 0, kind: wTo.kind === 'sect' ? 'in' : 'out', amt: moved, why: opts.why, internalTransfer: isInternal });
+      if (W.sect && Array.isArray(W.sect.ledger)) W.sect.ledger.push({ t: W.t || 0, d: W.day || 0, kind: wTo.kind === 'sect' ? 'in' : 'out', amt: wTo.kind === 'sect' ? moved : -moved, why: opts.why, internalTransfer: isInternal });
     }
     return { ok: true, moved, internalTransfer: isInternal };
   };
@@ -4208,6 +4210,8 @@
         }
       } else if (W && W.sect && ECO.count(W, rawKey) > 0) {
         ECO.take(W, rawKey, 1);
+      } else {
+        return { ok: false, reason: 'out-of-stock' };
       }
     }
     npc.ext.transcendentElixirMarks.push(...fresh);

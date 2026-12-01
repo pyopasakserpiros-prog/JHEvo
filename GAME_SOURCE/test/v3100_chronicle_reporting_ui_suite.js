@@ -37,7 +37,7 @@ function run() {
     const idxHtml = fs.readFileSync(path.join(GS, 'index.html'), 'utf8');
     const scriptMatches = idxHtml.match(/<script\b[^>]*>/gi) || [];
     assert.strictEqual(scriptMatches.length, 40, 'index.html must preserve exact 40 script tags');
-    assert.ok(/v3\.(10|11|12|13|14|15)\./.test(idxHtml), 'index.html title should reflect v3.10.0');
+    assert.ok(/v3\.(1\d|[2-9]\d)\./.test(idxHtml), 'index.html title should reflect v3.10.0');
   });
 
   // 2. Option 2 Render & HUD Polish

@@ -40,7 +40,7 @@ assert.strictEqual(g.ELEM.normalizeTag('DARK_YIN').ok, true, 'DARK_YIN element t
 for (const p of Object.values(g.CULT.PATHS)) {
   assert.strictEqual(g.ELEM.getProfile(p).valid, true, 'Valid elementProfile for path ' + p.id);
 }
-assert.strictEqual(Object.keys(g.CULT.PATHS).length, 58, '58 Major Paths preserved');
+assert.strictEqual(Object.keys(g.CULT.PATHS).length, 59, '59 Major Paths preserved');
 
 // Check MANTRA_V234_* has cat and finite power (BUG-P1-03)
 const v234Mantras = g.JD.TECH.mantras.filter(m => m && /^MANTRA_V234_/.test(m.id));

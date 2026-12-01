@@ -105,6 +105,16 @@ canvas.pt{border:1px solid #6e836e;box-shadow:0 2px 6px #07130f66;background:#16
   #minimap{top:calc(120px + var(--safe-t))}
   #toasts{top:calc(132px + var(--safe-t));right:106px}
 }
+@media(max-width:520px){
+  #minimap{top:calc(132px + var(--safe-t))}
+  #toasts{top:calc(142px + var(--safe-t));right:106px}
+}
+@media(max-width:400px){
+  .grid2{grid-template-columns:1fr}
+  #hudBottom button{font-size:10.5px;padding:5px 1px;min-height:44px}
+  #hudBottom button span{font-size:16px}
+}
+.subtab-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 
 /* Jade, warm paper and restrained gold frame the illustrated world. */
 button{box-shadow:inset 0 1px 0 #ffffff12}

@@ -58,7 +58,7 @@ assert.strictEqual(W2.world.witnessesAndShards.weiheng.stage, 'LIVING_CHRONICLER
 const beforeSnap = JSON.stringify(W2.world.witnessesAndShards);
 const sum = WS.getReadOnlySummary(W2);
 assert.strictEqual(beforeSnap, JSON.stringify(W2.world.witnessesAndShards), 'getReadOnlySummary must be strictly read-only');
-assert.strictEqual(sum.totalShardsCount, 12);
+assert.strictEqual(sum.totalShardsCount, 13);
 console.log('  [PASS] 4/4: Save/Load round-trip & read-only summary zero-mutation verified');
 
 console.log('ALL JS2 v3.9.5 WITNESSES, SUB-PATHS & 12 SHARDS CHECKS PASSED (4/4)');

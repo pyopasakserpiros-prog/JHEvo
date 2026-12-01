@@ -519,12 +519,13 @@
     M.stations.forEach(st => {
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keep.add((st.y + dy) * W + st.x + dx);
     });
-    if (Array.isArray(MAP.MICRO_LOCATIONS)) {
-      MAP.MICRO_LOCATIONS.forEach(ml => {
-        if (!ml || !Number.isFinite(ml.mapX) || !Number.isFinite(ml.mapY)) return;
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keep.add((ml.mapY + dy) * W + ml.mapX + dx);
-      });
-    }
+    const microList = Array.isArray(MAP.MICRO_LOCATIONS)
+      ? MAP.MICRO_LOCATIONS
+      : (MAP.MICRO_LOCATIONS && typeof MAP.MICRO_LOCATIONS === 'object' ? Object.values(MAP.MICRO_LOCATIONS) : []);
+    microList.forEach(ml => {
+      if (!ml || !Number.isFinite(ml.mapX) || !Number.isFinite(ml.mapY)) return;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keep.add((ml.mapY + dy) * W + ml.mapX + dx);
+    });
     // โคมไฟหัวสะพานทั้ง 3 แห่ง
     [[177, 262], [183, 262], [177, 274], [183, 274], [91, 263], [95, 263], [263, 262], [267, 262]].forEach(([lx, ly]) => {
       if (inb(lx, ly) && M.block[idx(lx, ly)] === 0) {
@@ -901,6 +902,20 @@
     const sInWall = sx > w0 && sx < w1 && sy > wy0 && sy < wy1;
     const gInWall = gx > w0 && gx < w1 && gy > wy0 && gy < wy1;
     if (sInWall !== gInWall) {
+      const onGate = WALL_GATES.find(gt => Math.abs(sx - gt.midX) <= 2 && Math.abs(sy - gt.midY) <= 1);
+      if (onGate) {
+        const stepX = gInWall ? onGate.inX : onGate.outX;
+        const stepY = gInWall ? onGate.inY : onGate.outY;
+        if ((sx !== stepX || sy !== stepY) && M.block[stepY * W + stepX] === 0) {
+          const rest = MAP.findPath(M, stepX, stepY, gx, gy);
+          if (rest) {
+            const joinedGate = [[sx, sy], [onGate.midX, onGate.midY]].concat(rest);
+            if (pc.size >= 16000) { let ev = 0; for (const k of pc.keys()) { pc.delete(k); if (++ev >= 3000) break; } }
+            pc.set(key, joinedGate);
+            return joinedGate;
+          }
+        }
+      }
       const orderedGates = WALL_GATES.slice().sort((a, b) => {
         const da = Math.abs(sx - a.midX) + Math.abs(sy - a.midY) + Math.abs(gx - a.midX) + Math.abs(gy - a.midY);
         const db = Math.abs(sx - b.midX) + Math.abs(sy - b.midY) + Math.abs(gx - b.midX) + Math.abs(gy - b.midY);

@@ -7,6 +7,8 @@ category: qa-testing
 
 # JianghuSect Evolution — Automated QA & Regression Matrix (`test/run_all.js`, `tools/validate_data_schema.js`)
 
+> **JS2 v3.17.0 Current Gate Scope:** `tools/run_parallel_tests.js` runs **211** groups (**190** Node.js/syntax suites + **21** headless-Chromium browser suites requiring a Chromium binary), alongside `tools/validate_data_schema.js` (`0E/0W`) and `tools/lint_lore_archive.js` (`0E/0W`). Solo-verify `v235` / `v410` if concurrent parallel workers trip their `ms/tick` performance budget.
+
 > **Current baseline 4.0.0 (updated from 2.0.28–3.6.0):** This project-specific skill contains historical material from earlier versions. The targeted corrections below do not certify every older formula or API. Before implementing, verify the relevant behavior against current source and tests; use `project_status_and_ai_onboarding.md` for the current feature inventory and `AGENTS.md` for project rules.
 
 This skill governs the automated verification pipeline of **JianghuSect Evolution (สำนักยุทธ์เจียงหู)**, using the registered suites and schema validator. See the baseline below; do not claim zero regressions without a current run.

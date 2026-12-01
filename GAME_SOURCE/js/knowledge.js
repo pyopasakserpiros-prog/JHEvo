@@ -584,7 +584,8 @@ M.rollLegendaryDiscovery=(W,opts)=>{
  const rollVal=opts.roll!=null?opts.roll:W.rng.next();
  if(rollVal>=chance)return null;
  const foundSet=new Set(W.world.martial.foundLegends||[]);
- const allLegends=[...JD.TECH.techniques,...JD.TECH.mantras].filter(t=>t.legendary&&t.overhaulPack&&!(M.isInnateTech&&M.isInnateTech(t)));
+ const fseUnlocked=!!(W&&W.world&&W.world.fallenStarEpic&&W.world.fallenStarEpic.path59Unlocked);
+ const allLegends=[...JD.TECH.techniques,...JD.TECH.mantras].filter(t=>t.legendary&&t.overhaulPack&&!(t.year10Locked&&!fseUnlocked)&&!(M.isInnateTech&&M.isInnateTech(t)));
  const pool=allLegends.filter(t=>
   (!opts.cat||t.cat===opts.cat)&&
   (!opts.path||t.path===opts.path||t.path==='ANY')&&
@@ -616,7 +617,8 @@ M.rollForbiddenDiscovery=(W,opts)=>{
  const chance=opts.chance!=null?opts.chance:(opts.forceChance!=null?opts.forceChance:FR.baseChance);
  const rollVal=opts.roll!=null?opts.roll:W.rng.next();
  if(rollVal>=chance)return null;
- const allForbid=[...JD.TECH.techniques,...JD.TECH.mantras].filter(t=>/FORBIDDEN/.test(t.cat||'')&&!t.legendary&&!(M.isInnateTech&&M.isInnateTech(t)));
+ const fseUnlocked=!!(W&&W.world&&W.world.fallenStarEpic&&W.world.fallenStarEpic.path59Unlocked);
+ const allForbid=[...JD.TECH.techniques,...JD.TECH.mantras].filter(t=>/FORBIDDEN/.test(t.cat||'')&&!t.legendary&&!(t.year10Locked&&!fseUnlocked)&&!(M.isInnateTech&&M.isInnateTech(t)));
  const pool=allForbid.filter(t=>
   (!opts.path||t.path===opts.path||t.path==='ANY')&&
   (!opts.minTier||t.tier>=opts.minTier)&&

@@ -7447,10 +7447,12 @@
     }
     if (pick === 'nine_dao_pagoda') {
       const allFloors = (EX.NINE_DAO_PAGODA && EX.NINE_DAO_PAGODA.floors) || [];
-      let maxFloor = Math.min(allFloors.length || 43, Math.max(9, Math.ceil(pw / 35)));
+      const openFloors = allFloors.filter(f => !f.year10Locked || !CULT || !CULT.isPathUnlocked || CULT.isPathUnlocked(f.path, W));
+      const capFloor = openFloors.length ? openFloors[openFloors.length - 1].floor : 43;
+      let maxFloor = Math.min(capFloor, Math.max(9, Math.ceil(pw / 35)));
       for (const m of party) {
         if (m && m.cult && m.cult.path) {
-          const pf = allFloors.find(f => f.path === m.cult.path);
+          const pf = openFloors.find(f => f.path === m.cult.path);
           if (pf && pf.floor > maxFloor) maxFloor = pf.floor;
         }
       }
@@ -7609,7 +7611,7 @@
         fallbackUsed = 'requires_floor_3';
       } else {
         const allTechs = [...(JD.TECH.techniques || []), ...(JD.TECH.mantras || [])];
-        const legPool = allTechs.filter(t => t && t.legendary && !t.grandDaoLegendary && !t.innateOnly && !(g.MARTIAL && g.MARTIAL.isInnateTech && g.MARTIAL.isInnateTech(t)) && !isManualOwned(t.id));
+        const legPool = allTechs.filter(t => t && t.legendary && !t.grandDaoLegendary && (!t.year10Locked || (g.CULT && g.CULT.isPathUnlocked && g.CULT.isPathUnlocked('FALLEN_STAR_DEFIANCE', W))) && !t.innateOnly && !(g.MARTIAL && g.MARTIAL.isInnateTech && g.MARTIAL.isInnateTech(t)) && !isManualOwned(t.id));
         const themedLeg = legPool.filter(t => t.path === 'ANY' || sanctumPaths.includes(t.path));
         const chosenLeg = (themedLeg.length ? themedLeg : legPool)[0] || null;
         if (chosenLeg) {
@@ -8137,7 +8139,8 @@
       { floor: 55, path: 'TRANS_DYNASTIC_MANDATE_WEAVER', nameTh: 'ชั้นทดสอบสัจธรรม · ทอชะตาแผ่นดิน', guardianNameTh: 'ผู้พิทักษ์มรรคาทอชะตาแผ่นดิน', basePower: 13000, stones: 2070 },
       { floor: 56, path: 'CORPSE_SOVEREIGN', nameTh: 'ชั้นขบวนศพข้ามขุนเขาและกระดิ่งทองแดง', guardianNameTh: 'จอมคุมศพผู้ไม่เคยหลับ', basePower: 13160, stones: 420 },
       { floor: 57, path: 'WRAITH_GRIEVANCE', nameTh: 'ชั้นหอวิญญาณและสมุดบัญชีแค้น', guardianNameTh: 'ผู้ถือบัญชีหนี้เลือดเก้าพันดวง', basePower: 13320, stones: 425 },
-      { floor: 58, path: 'DEATHLESS_CADAVER', nameTh: 'ชั้นร่างไร้ชีพผู้เย้ยยมทูต', guardianNameTh: 'อมตะไร้ชีพเฝ้าประตูมรณะ', basePower: 13480, stones: 430 }
+      { floor: 58, path: 'DEATHLESS_CADAVER', nameTh: 'ชั้นร่างไร้ชีพผู้เย้ยยมทูต', guardianNameTh: 'อมตะไร้ชีพเฝ้าประตูมรณะ', basePower: 13480, stones: 430 },
+      { floor: 59, path: 'FALLEN_STAR_DEFIANCE', year10Locked: true, nameTh: 'ชั้นเนินเถ้าดาราและกระบี่ไร้ฝักทวนชะตา', guardianNameTh: 'เงาเจตจำนงดาราคล้อยผู้ทวนฟ้า', basePower: 13680, stones: 440 }
     ])
   });
   // EARTH_METAL is the engine's canonical shared Earth/Metal root element.
@@ -8256,6 +8259,7 @@
     const gainedInsights = new Set(); let lastAffinityCount = 0;
     for (const floor of floors) {
       if (floor.floor > target || !alive.length) break;
+      if (!opts.forceClear && floor.year10Locked && CULT && CULT.isPathUnlocked && !CULT.isPathUnlocked(floor.path, W) && !alive.some(n => n.cult && n.cult.path === floor.path)) continue;
       let partyPower = 0, affinityCount = 0;
       for (const n of alive) {
         const eqStage = CULT.equivalentStage ? CULT.equivalentStage(n) : (n.cult.stage || 1);
@@ -8956,9 +8960,16 @@
       }
 
       if (cfg.rewardMatId && g.ECO && g.ECO.add) {
-        const matQty = cfg.id === 'SKY_FALL_SORTING_YARD' ? 4 : 2;
-        if (g.ECO.add(W, cfg.rewardMatId, matQty)) {
-          out.matsAdded[cfg.rewardMatId] = matQty;
+        const wantQty = cfg.id === 'SKY_FALL_SORTING_YARD' ? 4 : 2;
+        const pool = W.world && W.world.resourcePool;
+        const poolKey = String(cfg.rewardMatId).includes('_ORE_') ? 'ores' : 'herbs';
+        const avail = pool && Number.isFinite(pool[poolKey]) ? Math.max(0, Math.floor(pool[poolKey])) : wantQty;
+        const matQty = Math.min(wantQty, avail);
+        if (matQty > 0) {
+          if (pool && Number.isFinite(pool[poolKey])) pool[poolKey] -= matQty;
+          if (g.ECO.add(W, cfg.rewardMatId, matQty)) {
+            out.matsAdded[cfg.rewardMatId] = matQty;
+          }
         }
       }
 
@@ -8970,13 +8981,15 @@
           bw.ritualLegitimacy = (bw.ritualLegitimacy || 0) + 1;
         }
         const repGain = hasRopeBearer ? 6 : 4;
+        if (W.sect) W.sect.rep = (W.sect.rep || 0) + repGain;
         if (typeof W.fame === 'function') W.fame(repGain);
       }
 
       // Special Shard #13 Dao Zhi Shadow Archive: recovers a lost technique manual into sect library!
       if (cfg.id === 'DAO_ZHI_SHADOW_ARCHIVE' && g.JD && g.JD.TECH && Array.isArray(g.JD.TECH.techniques)) {
         W.sect.library = W.sect.library || [];
-        const missing = g.JD.TECH.techniques.find(t => t && t.tier >= 2 && t.tier <= 4 && !W.sect.library.includes(t.id));
+        const fseUnlocked = !!(W.world && W.world.fallenStarEpic && W.world.fallenStarEpic.path59Unlocked);
+        const missing = g.JD.TECH.techniques.find(t => t && t.tier >= 2 && t.tier <= 4 && !(t.year10Locked && !fseUnlocked) && !W.sect.library.includes(t.id));
         if (missing) {
           W.sect.library.push(missing.id);
           out.manualUnlocked = missing.id;

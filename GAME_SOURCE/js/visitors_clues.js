@@ -187,7 +187,7 @@
       nameTh: 'มีดสั้นเสี่ยวหลี่สะท้านภพ',
       chineseName: '小李飞刀',
       provenanceType: 'ADAPTATION_FROM_CANON',
-      literarySource: 'บันทึกพงศาวดารเทียนกู่ — มีดสั้นสั่งตายไร้พลาดของหัวหน้าสำนักตรวจการเอี๊ยนหลัว (#54) แห่งราชสำนักตงหวง',
+      literarySource: 'บันทึกพงศาวดารเทียนกู่ — มีดสั้นสั่งตายไร้พลาดของหัวหน้าสำนักตรวจการเหยียนหลัว (#54) แห่งราชสำนักตงหวง',
       cat: 'EQUIPMENT',
       out: 'EQUIPMENT',
       slot: 'WEAPON',
@@ -5114,7 +5114,7 @@
       };
       // Preserve a complete trader's wallet and ledgers. If an older record is
       // incomplete, EXT.openVisit generates a fresh valid market state instead.
-      if (hasMarketState(prev)) Object.assign(marketOptions, { stones: prev.stones, stock: prev.stock, wants: prev.wants });
+      if (hasMarketState(prev)) Object.assign(marketOptions, { stones: prev.stones, stock: prev.stock, wants: prev.wants, debitPool: prev.backedByPool !== false });
       const returned = EXT.openVisit(W, marketOptions);
       if (returned && prev) {
         returned.visitCount = (prev.visitCount || prev.visits || 1) + 1;
@@ -5326,7 +5326,13 @@
       // EXT.openVisit stores a complete market-trader snapshot here. Preserve its
       // wallet, stock, wants, subtype and trade counters so a returning trader is
       // never reconstructed as a trader-shaped ordinary guest with no ledger.
-      reg[v.id] = Object.assign({}, v, { lastDepartDay: W.day, state: 'offsite' });
+      const departingStones = Number.isFinite(v.stones) ? Math.max(0, v.stones) : 0;
+      reg[v.id] = Object.assign({}, v, { stones: departingStones, lastDepartDay: W.day, state: 'offsite' });
+      const pool = W.world && W.world.resourcePool;
+      if ((v.backedByPool || v._backedByPool) && pool && Number.isFinite(pool.stones) && departingStones > 0) {
+        pool.stones += departingStones;
+        v.stones = 0;
+      }
     } else {
       reg[v.id] = {
         id: v.id,

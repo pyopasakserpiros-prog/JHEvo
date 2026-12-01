@@ -34,14 +34,14 @@ function run() {
     assert.strictEqual(ctx.HC.FINGERPRINT, '155:2f9c9dd7');
     const idxHtml = fs.readFileSync(path.join(GS, 'index.html'), 'utf8');
     assert.strictEqual((idxHtml.match(/<script\b[^>]*>/gi) || []).length, 40);
-    assert.ok(/v3\.15\./.test(idxHtml), 'index.html must reflect v3.15.x');
+    assert.ok(/v3\.(1[5-9]|[2-9]\d)\./.test(idxHtml), 'index.html must reflect v3.15+');
 
     assert.ok(ctx.JD.LORE_CHRONICLE_B105_GRAND_FESTIVALS, 'Book #105 must be synced into JD');
     assert.strictEqual(ctx.JD.LORE_CHRONICLE_B105_GRAND_FESTIVALS.META.bookNumber, 105);
     assert.strictEqual(ctx.JD.LORE_CHRONICLE_B105_GRAND_FESTIVALS.GRAND_FESTIVALS.length, 6);
 
     const ps = fs.readFileSync(path.join(ROOT, 'project_status_and_ai_onboarding.md'), 'utf8');
-    assert.ok(/JS2 v3\.15\./.test(ps), 'project_status_and_ai_onboarding.md must be updated to JS2 v3.15.x');
+    assert.ok(/JS2 v3\.(1[5-9]|[2-9]\d)\./.test(ps), 'project_status_and_ai_onboarding.md must be updated to JS2 v3.15+');
     for (const pr of [
       'TWO_SPECS_BUGFIX_AUDIT_JS2_V3_9_9.md',
       'CHRONICLE_REPORTING_OVERHAUL_JS2_V3_10_0.md',

@@ -226,6 +226,6 @@ check(JSON.stringify(loadedNpc.h.root) === JSON.stringify(rootBeforeSave), 'root
 check(G.VC && G.VC.LEGENDARY_WEAPONS && G.VC.LEGENDARY_WEAPONS.length === 20, 'all fourteen legendary weapons remain registered');
 const legendaryTechs = G.JD.TECH.techniques.filter(t => t.legendary);
 const legendaryMantras = G.JD.TECH.mantras.filter(t => t.legendary);
-check((legendaryTechs.length === 19 || legendaryTechs.length === 50) && legendaryMantras.length === 12, 'all nineteen legendary techniques and twelve legendary mantras remain registered');
+check((legendaryTechs.length === 19 || legendaryTechs.length === 50 || legendaryTechs.length === 62) && legendaryMantras.length === 12, 'all nineteen legendary techniques and twelve legendary mantras remain registered');
 
 console.log('PASS elemental_overhaul_suite: ' + checks + '/' + checks + ' focused assertions; root validation, progression, special access, compatibility contexts, equipment synergy and save integrity verified');

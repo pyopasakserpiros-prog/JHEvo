@@ -292,7 +292,7 @@
     }
     const desiredStones = Number.isFinite(options.stones) ? Math.max(0, Math.round(options.stones)) : defaultStones;
     const pool = W.world && W.world.resourcePool;
-    const usePool = !Number.isFinite(options.stones) && pool && Number.isFinite(pool.stones);
+    const usePool = (!Number.isFinite(options.stones) || options.debitPool === true) && pool && Number.isFinite(pool.stones);
     const allocatedStones = usePool ? Math.min(desiredStones, Math.max(0, Math.floor(pool.stones))) : desiredStones;
     if (usePool) pool.stones -= allocatedStones;
     const visitor = {
@@ -539,11 +539,13 @@
       }
     });
 
-    const sellKeys = Array.from(candidateKeys).sort((a, b) => {
-      const excessA = ECO.count(W, a) - EXT.reserveForSect(W, a);
-      const excessB = ECO.count(W, b) - EXT.reserveForSect(W, b);
-      return excessB - excessA;
-    });
+    const sellKeys = Array.from(candidateKeys)
+      .filter(id => v.wants && v.wants[id] > 0)
+      .sort((a, b) => {
+        const excessA = ECO.count(W, a) - EXT.reserveForSect(W, a);
+        const excessB = ECO.count(W, b) - EXT.reserveForSect(W, b);
+        return excessB - excessA;
+      });
 
     const maxItemsToSell = commerceFocus > 0.6 ? 4 : 3;
     for (const id of sellKeys.slice(0, maxItemsToSell)) {
@@ -1000,8 +1002,12 @@
     const pool = W.world && W.world.resourcePool;
     W.world.visitors = W.world.visitors.filter(v => {
       if (!v || v.kind !== 'trader' || v.untilDay >= W.day) return true;
-      if ((v.backedByPool || v._backedByPool) && pool && Number.isFinite(pool.stones) && Number.isFinite(v.stones) && v.stones > 0) {
-        pool.stones += v.stones;
+      const departingStones = Number.isFinite(v.stones) ? Math.max(0, v.stones) : 0;
+      if (W.world.guestRegistry && W.world.guestRegistry[v.id]) {
+        W.world.guestRegistry[v.id] = Object.assign({}, v, { stones: departingStones, lastDepartDay: W.day, state: 'offsite' });
+      }
+      if ((v.backedByPool || v._backedByPool) && pool && Number.isFinite(pool.stones) && departingStones > 0) {
+        pool.stones += departingStones;
         v.stones = 0;
       }
       return false;

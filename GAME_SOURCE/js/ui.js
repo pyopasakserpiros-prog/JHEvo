@@ -672,7 +672,12 @@
 
     // Pass 1: assign each ref in order to its first unclaimed occurrence in `raw`
     const matchedRefKeys = new Set();
-    const sortedRefs = refList.slice().sort((a, b) => Math.max((b.fullName || '').length, (b.label || '').length) - Math.max((a.fullName || '').length, (a.label || '').length));
+    const refSortLen = r => {
+      const k = r.currentLabel || r.label;
+      if (r.kind === 'npc' && k && (labelCounts[k] || 0) > 1) return k.length;
+      return Math.max((r.fullName || '').length, (r.label || '').length);
+    };
+    const sortedRefs = refList.slice().sort((a, b) => refSortLen(b) - refSortLen(a));
     sortedRefs.forEach(ref => {
       const candidates = [ref.fullName, ref.label, ref.currentLabel].concat(ref.formerNames || []).filter(x => typeof x === 'string' && x.length > 0).sort((a, b) => b.length - a.length);
       for (const token of candidates) {
@@ -978,10 +983,11 @@
     else if (kind === 'world') show('world', '🧭 ยุทธภพนอกสำนัก', [['map', '🗺️ แผนที่ยุทธภพ'], ['polities', '🏛️ อาณาจักร'], ['exp', 'คณะเดินทาง'], ['visitors', '🎐 ผู้มาเยือน'], ['clues', '🗺️ เบาะแส/มรดก'], ['content', '🌿 พื้นที่/ตำรับ'], ['ecology', '🐾 อสูรและนิเวศ'], ['disc', '🔭 ค้นพบ'], ['sects', 'สำนักอื่น'], ['hist', 'ประวัติ']], arg || 'exp', true);
     else if (kind === 'fallen-star') show('fallen-star', '🌠 หอสังเกตการณ์ดาราคล้อย', [], null, true);
     else if (kind === 'lore') {
+      const loreBookCount = JD ? new Set(Object.keys(JD).filter(k => k.startsWith('LORE_CHRONICLE_') && JD[k] && typeof JD[k] === 'object').map(k => JD[k])).size : 0;
       show('lore', '📜 พงศาวดารและตำนานโลก (Master Lore Compendium)', [
         ['eras', '⏳ 6 มหายุคสมัย'],
         ['chaos_e0_e1', '📖 มหากาพย์ยุค 0–1'],
-        ['chronicles', '📚 คลังมหากาพย์ 104 เล่ม'],
+        ['chronicles', '📚 คลังมหากาพย์ ' + (loreBookCount || 269) + ' เล่ม'],
         ['empires', '🏚️ อาณาจักร & ราชวงศ์'],
         ['figures', '🧙‍♂️ 60 ยอดคนตำนาน'],
         ['cosmos', '🌌 จักรวาล & 6 ราชันอสูร'],
@@ -1098,7 +1104,7 @@
   function R_SHADERS_HAS(k) { return !!(g.Render && g.Render.CELESTIAL_SHADERS && g.Render.CELESTIAL_SHADERS[k]); }
   // Only observation and explicit state editing cross the player interaction boundary.
   const OBSERVER_ACTIONS = new Set(["npc","set-lore-era","set-lore-emp-group","set-lore-fig-group","set-lore-chaos-sub","set-lore-chaos-era","set-lore-surv-filter","set-lore-chronicle-book","set-lore-chronicle-cat","chronicle-filter","chronicle-person","chronicle-clear-person","sect-chronicle-more","world-chronicle-cat","world-chronicle-fmt","world-chronicle-sev","world-chronicle-epistemic","world-chronicle-days","world-chronicle-unread","world-chronicle-include-digest","chronicle-thread","reset-archive-filters","news-preset","toggle-news-toast","set-critical-policy","set-toast-severity","toggle-tracked-toast","cycle-cat-channel","set-digest-interval","digest-window","record-digest-now","mark-all-news-read","mark-news-read","world-chronicle-more","timeline-filter","timeline-more","toggle-audio","play-audio-demo","cycle-celestial-preview","toggle-vfx-opt","cycle-ceremony-preview","focus-plaza-ceremony","focus-martial-arena","set-diorama-pose","set-sect-subtab","set-sect-posts-subtab","set-stock-subtab","set-shop-subtab","set-npc-subtab","set-exp-subtab","set-disc-subtab","set-content-subtab","set-building-subtab","set-edit-char-subtab","set-edit-pet-subtab","focus-raid","focus-wild-fight","focus-tribulation","preview-signature-vfx","open-sect-peaks","select-peak-tab","focus-peak-camera","set-post-dir-filter","editnpc","spawnnpc","open-spawn-sect","deselect","locate","follow","goto-npc","toggle-track-npc","untrack-npc","clear-all-tracked","open-log-tracked","open-menu-tracked","open-people","locb","locv","toggle-clue-debug","open-visitor","open-clue","save","load","export","import","new","tool","cmp","logfilter","logsubfilter","spawn-page","set-inv-mode","bag-cat","bag-page","bag-sel","bag-close-detail","bag-toggle-more","stock-cat","stock-page","library-detail","stock-sel","stock-close-detail","stock-toggle-more","shop-cat","shop-page","shop-sel","shop-close-detail","shop-toggle-more","set-lib-cat","open-world-map","open-fse-watch","fse-watch-front","atlas-event","world-polity","atlas-select","atlas-group","atlas-close","atlas-filter","atlas-layer","atlas-zoom","atlas-home","atlas-fit","atlas-open-discovery","atlas-open-realms","atlas-open-legends","select-world-node","set-world-subtab","set-chronicle-filter"]);
-  const STATE_EDIT_ACTIONS = new Set(["apply-char-edit","undo-char-edit","edit-pet-spawn","edit-pet-awaken","edit-pet-release","edit-gate-beast","edit-cast-buff","edit-clear-buffs","edit-save-mech","edit-save-karma","edit-save-doctrine","edit-upgrade-facility","heal-char-edit","spawn-item","spawn-equip-item","spawn-teach-item","edit-dip-attitude","edit-dip-treaty","edit-dip-cleartreaty","edit-dip-resetcd","edit-sanctum-setfloor","edit-sanctum-spawncat","edit-pet-four-symbol","equip-personal","unequip-bag","unequip-sect","equip-passive","unequip-passive","switch-mantra"]);
+  const STATE_EDIT_ACTIONS = new Set(["apply-char-edit","undo-char-edit","edit-pet-spawn","edit-pet-awaken","edit-pet-release","edit-gate-beast","edit-cast-buff","edit-clear-buffs","edit-save-mech","edit-save-karma","edit-upgrade-facility","heal-char-edit","spawn-item","spawn-equip-item","spawn-teach-item","edit-dip-attitude","edit-dip-treaty","edit-dip-cleartreaty","edit-dip-resetcd","edit-sanctum-setfloor","edit-sanctum-spawncat","edit-pet-four-symbol","equip-personal","unequip-bag","unequip-sect","equip-passive","unequip-passive","switch-mantra"]);
   const OBSERVER_TOOLS = new Set(['stones', 'food', 'heal']);
   UI.playerActionKind = action => OBSERVER_ACTIONS.has(action) ? 'observe' : STATE_EDIT_ACTIONS.has(action) ? 'edit' : 'blocked';
   UI.isPlayerActionAllowed = (action, arg, sheet) => {
@@ -1410,7 +1416,7 @@
         G.R.follow = false;
         if (n0 && !requested) G.R.selected = n0.id;
         G.R.focus(tgt.x, tgt.y, Math.max(G.R.cam.z, 1.85));
-        UI.toast('🐺 เลื่อนกล้องส่องดูการล่าอสูรนอกกำแพง (' + (b0 ? b0.name : HC.fullName(n0)) + ')');
+        UI.toast('🐺 เลื่อนกล้องส่องดูการล่าอสูรนอกกำแพง (' + (tgt.name || tgt.nameTh || (n0 ? HC.fullName(n0) : 'สัตว์อสูร')) + ')');
       }
       UI.updateHud(true);
     }
@@ -2100,7 +2106,7 @@
     }
   };
 
-  UI.tick = () => { if (!UI.sheet || UI.atlasDragging || UI.sheet === 'menu' && UI.tab !== 'main' || UI.sheet === 'edit') return; if (UI.G && UI.G.speed === 0 && UI.G.W && UI._lastTickW === UI.G.W.t) return; const now = performance.now(); if (now - (UI.lastRender || 0) < 1200) return; if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return; UI.lastRender = now; if (UI.G && UI.G.W) UI._lastTickW = UI.G.W.t; UI.render(); };
+  UI.tick = () => { if (!UI.sheet || UI.atlasDragging || UI.sheet === 'menu' && UI.tab !== 'main' || UI.sheet === 'edit' || UI.sheet === 'lore') return; if (UI.G && UI.G.speed === 0 && UI.G.W && UI._lastTickW === UI.G.W.t) return; const now = performance.now(); if (now - (UI.lastRender || 0) < 1200) return; if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return; UI.lastRender = now; if (UI.G && UI.G.W) UI._lastTickW = UI.G.W.t; UI.render(); };
 
   /* ----- ผู้คน ----- */
   UI.rPeople = () => {
@@ -2546,7 +2552,7 @@
     h += '</div><div class="muted" style="margin-top:6px">คัมภีร์ในหอคัมภีร์เป็นความรู้ถาวรของสำนัก สมาชิกที่มีสิทธิ์และวิถีต้องกันสามารถศึกษาได้โดยใช้แต้มคุณูปการ (คป.) โดยคัมภีร์ยังคงอยู่ในหอตลอดไป</div></div>';
 
     // Member selection bar
-    h += '<h3>👤 เลือกศิษย์/สมาชิกที่จะศึกษา</h3><div class="card">';
+    h += '<h3>👁️ ตรวจสิทธิ์การเข้าถึงคัมภีร์ของสมาชิก (มุมมองผู้สังเกตการณ์)</h3><div class="card">';
     h += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
     h += '<label style="font-weight:600">สมาชิก:</label><select id="libNpcId" style="flex:1;min-width:180px">';
     alive.forEach(n => {
@@ -5622,6 +5628,7 @@
             + '</div>';
         }
       }
+      const fseUnlocked = !!(UI.G && UI.G.W && UI.G.W.world && UI.G.W.world.fallenStarEpic && UI.G.W.world.fallenStarEpic.path59Unlocked);
       const extraLists = [
         ['🏆 มหาชุมนุมยุทธภพและสังเวียนประจำรอบ', D.GRAND_CONVENTIONS],
         ['🌀 ประตูมิติโลกใบเล็กและแดนลับตามวัฏจักร', D.POCKET_REALMS_DOSSIER],
@@ -5629,10 +5636,9 @@
         ['⚖️ ประเพณีเศรษฐกิจและจารีตระบบสำนัก', D.SYSTEM_TRADITIONS_AND_RITES],
         ['🏮 12 เทศกาลประจำปี', D.TWELVE_MONTHLY_FESTIVALS],
         ['🌠 มหาเทศกาลหกคาบเวลา (10 ปี – 10 ยุค)', D.GRAND_FESTIVALS],
-        ['🌑 สองเงาข้ามกาลเวลา (ยุคที่ 101 ปีที่ 1–9)', D.SHADOW_OPERATIVES_E101],
+        ...(fseUnlocked ? [['🌑 สองเงาข้ามกาลเวลา (ยุคที่ 101 ปีที่ 1–9)', D.SHADOW_OPERATIVES_E101]] : []),
         [(meta && meta.bookNumber === 106 ? '⚔️ ทำเนียบศาสตราและหลักฐานมรดกโศกนาฏกรรม' : '📜 ทำเนียบโบราณวัตถุ ศาสตรา และหลักฐานบันทึก'), D.RELICS_AND_EVIDENCE],
-        ['🌙 เค้าโครงมหาวิถีที่ ๖๐ (นครราตรีฉางเย่)', D.PATH_60_PREVIEW],
-        ['🌌 พิมพ์เขียวมหาวิถีที่ 59: วิถีดาราคล้อยทวนชะตา (6 สายย่อย)', D.PATH_59_PREVIEW],
+        ...(fseUnlocked ? [['🌌 พิมพ์เขียวมหาวิถีที่ 59: วิถีดาราคล้อยทวนชะตา (6 สายย่อย)', D.PATH_59_PREVIEW]] : []),
         ['🤝 รหัสลับและมารยาทยุทธภพ', D.MARTIAL_ETIQUETTE_AND_SECRET_CODES],
         ['🍶 โรงเตี๊ยมในตำนาน', D.LEGENDARY_TAVERNS],
         ['🍲 สุราเซียนและอาหารทิพย์', D.SPIRIT_DISHES_AND_WINES],
@@ -5655,6 +5661,11 @@
         ['🕸️ จุดตัดลับระหว่างเหตุการณ์', D.HIDDEN_INTERSECTIONS]
       ];
       const renderedArrs = new Set([evList, figList]);
+      if (!fseUnlocked) {
+        if (D.SHADOW_OPERATIVES_E101) renderedArrs.add(D.SHADOW_OPERATIVES_E101);
+        if (D.PATH_59_PREVIEW) renderedArrs.add(D.PATH_59_PREVIEW);
+      }
+      if (D.PATH_60_PREVIEW) renderedArrs.add(D.PATH_60_PREVIEW);
       for (const [secTitle, arr] of extraLists) {
         if (!Array.isArray(arr) || !arr.length) continue;
         renderedArrs.add(arr);
@@ -5669,15 +5680,23 @@
             + (it.ritualTh ? ('<div style="font-size:11.5px;margin-top:4px;color:#d6f5e3">🕯️ <b>พิธีกรรม:</b> ' + esc(it.ritualTh) + '</div>') : '')
             + (it.tabooTh ? ('<div style="font-size:11.5px;margin-top:2px;color:#ffd166">🚫 <b>ข้อห้าม:</b> ' + esc(it.tabooTh) + '</div>') : '')
             + (it.worldImpactTh ? ('<div class="muted" style="font-size:11px;margin-top:2px">🌊 <b>ผลกระทบต่อโลก:</b> ' + esc(it.worldImpactTh) + '</div>') : '')
-            + (it.systemBlueprint ? ('<details style="margin-top:5px"><summary style="cursor:pointer;font-size:11px;color:#fcd34d">⚙️ พิมพ์เขียวระบบเกมในอนาคต (System Blueprint)</summary><div class="muted" style="font-size:11px;margin-top:4px;line-height:1.5">' + Object.entries(it.systemBlueprint).map(([bk, bv]) => '<div><b>' + esc(bk) + ':</b> ' + esc(typeof bv === 'string' ? bv : JSON.stringify(bv)) + '</div>').join('') + '</div></details>') : '')
+            + ((UI.showLoreDebug && it.systemBlueprint) ? ('<details style="margin-top:5px"><summary style="cursor:pointer;font-size:11px;color:#fcd34d">⚙️ พิมพ์เขียวระบบเกมในอนาคต (System Blueprint)</summary><div class="muted" style="font-size:11px;margin-top:4px;line-height:1.5">' + Object.entries(it.systemBlueprint).map(([bk, bv]) => '<div><b>' + esc(bk) + ':</b> ' + esc(typeof bv === 'string' ? bv : JSON.stringify(bv)) + '</div>').join('') + '</div></details>') : '')
             + '</div>';
         }
       }
+      if (!fseUnlocked && ((Array.isArray(D.SHADOW_OPERATIVES_E101) && D.SHADOW_OPERATIVES_E101.length) || (Array.isArray(D.PATH_59_PREVIEW) && D.PATH_59_PREVIEW.length))) {
+        h += '<div class="card muted" style="margin-bottom:7px">🔒 บันทึกนี้ยังถูกผนึกในกาลเวลา (เปิดเผยเมื่อเกิดเหตุการณ์สำคัญในปีที่ 10 ของโลก)</div>';
+      }
+      if (Array.isArray(D.PATH_60_PREVIEW) && D.PATH_60_PREVIEW.length) {
+        h += '<div class="card muted" style="margin-bottom:7px">🔒 เค้าโครงมหาวิถีที่ ๖๐ (นครราตรีฉางเย่) — ปิดผนึกสำหรับบทถัดไปของยุทธภพ</div>';
+      }
       const skipTopKeys = new Set(['META', 'EMPIRE_PROFILE', 'SECT_PROFILE', 'ERA_LIVING_CONTEXT', 'EVENTS', 'FIGURES', 'FIGURES_E0_E1', 'FIGURES_1_TO_25', 'FIGURES_32_TO_41', 'FIGURES_42_TO_45', 'FIGURES_46_TO_60', 'FIGURES_E99']);
+      const FALLBACK_KEY_TH = { ERA_OVERVIEW: 'ภาพรวมยุคสมัย', KEY_CHARACTERS: 'บุคคลสำคัญในบันทึก', FACTIONS: 'ขั้วอำนาจและสำนัก', SECT_RECORDS: 'บันทึกสำนัก', TIMELINE: 'ลำดับเหตุการณ์', RELICS: 'โบราณวัตถุและศาสตรา', ARTIFACTS: 'ศาสตราและของวิเศษ', CHRONICLES: 'จดหมายเหตุ', MYSTERIES: 'ปริศนาในตำนาน', LEGACY_NOTES: 'บันทึกมรดกสืบทอด', SUBPATHS: 'สายย่อยของวิถี', TECHNIQUES: 'คัมภีร์และยอดวิชา', LOCATIONS: 'สถานที่สำคัญ', APPENDIX: 'ภาคผนวก', GLOSSARY: 'อภิธานศัพท์', CHAPTERS: 'บทบันทึก', STORIES: 'เรื่องเล่าพื้นถิ่น' };
       for (const [k, val] of Object.entries(D)) {
         if (skipTopKeys.has(k) || !Array.isArray(val) || !val.length || renderedArrs.has(val)) continue;
         renderedArrs.add(val);
-        h += '<div class="muted" style="font-size:12px;margin:10px 0 4px 0"><b>📖 ' + esc(k.replace(/_/g, ' ')) + ' (' + val.length + ')</b></div>';
+        const secHeading = FALLBACK_KEY_TH[k] || 'บันทึกเพิ่มเติม';
+        h += '<div class="muted" style="font-size:12px;margin:10px 0 4px 0"><b>📖 ' + esc(secHeading) + ' (' + val.length + ')</b></div>';
         for (const it of val) {
           if (!it || typeof it !== 'object') {
             h += '<div class="card" style="margin-bottom:5px;font-size:12px">' + esc(String(it || '')) + '</div>';
@@ -5903,7 +5922,7 @@
           h += '<button type="button" class="btn ' + (subTab === k ? 'pri' : '') + '" style="padding:4px 9px;font-size:11.5px" data-do="set-world-subtab" data-arg="' + k + '">' + lbl + '</button>';
         });
         h += '</div></div>';
-        h += '<div class="muted" style="font-size:11.5px;margin-top:4px">ทุกเหตุการณ์ในยุทธภพดำเนินไปเองตามธรรมชาติจากนิสัย Human Core ของเจ้าสำนัก รองเจ้าสำนัก ศิษย์สืบทอด และยอดคนในตำนาน (ผู้เล่นสามารถกดปุ่ม ✨ เสกศาสตรา/ประทานโอสถ เพื่อแทรกแซงวาสนาได้ตลอดเวลา)</div>';
+        h += '<div class="muted" style="font-size:11.5px;margin-top:4px">ทุกเหตุการณ์ในยุทธภพดำเนินไปเองตามธรรมชาติจากนิสัย Human Core ของเจ้าสำนัก รองเจ้าสำนัก ศิษย์สืบทอด และยอดคนในตำนาน (โลกยุทธภพดำเนินไปเองตามการตัดสินใจของ NPC · หากต้องการแก้ไขสถานะหรือเสกไอเทมให้ใช้หน้าต่างศูนย์แก้ไข ✏️)</div>';
         h += '</div>';
 
         h += '<div class="subcat-pane" data-subcat="FACTIONS"' + ((subTab === 'ALL' || subTab === 'FACTIONS') ? '' : ' style="display:none"') + '><h3>⚖️ ขั้วอำนาจทั้ง 3 ฝ่าย & หลักนิยมผู้นำฝ่าย (สายเหยี่ยว / สายพิราบ / สายพาณิชย์ / สายจารีต / สายเร้นกาย)</h3>';
@@ -5936,17 +5955,12 @@
 
               if (m) {
                 row += '<div style="font-size:11.5px;margin-top:4px;background:rgba(255,255,255,0.02);padding:5px;border-radius:6px">';
-                row += '<div>👑 <b>เจ้าสำนัก:</b> ' + esc(m.titleAndNameTh) + ' (ขั้น ' + m.cult.stage + ' · พลัง ' + m.power + ' · ' + esc(m.doctrineBadgeTh) + ') — <span class="muted">วิชา「' + esc(m.signatureTechNameTh) + '」· ' + esc(m.weaponNameTh) + '</span> ';
-                row += '<button class="btn" style="padding:1px 6px;font-size:10px" data-do="intervene-jianghu-figure" data-arg="' + esc(m.id) + '|GIFT_RELIC">✨ เสกศาสตราให้</button> ';
-                row += '<button class="btn" style="padding:1px 6px;font-size:10px" data-do="intervene-jianghu-figure" data-arg="' + esc(m.id) + '|BOOST_STAGE">💊 ประทานโอสถ</button> ';
-                row += '<button class="btn dan" style="padding:1px 6px;font-size:10px" data-do="intervene-jianghu-figure" data-arg="' + esc(m.id) + '|SMITE">⚡ ทดสอบมรณกรรม/สืบทอด</button></div>';
+                row += '<div>👑 <b>เจ้าสำนัก:</b> ' + esc(m.titleAndNameTh) + ' (ขั้น ' + m.cult.stage + ' · พลัง ' + m.power + ' · ' + esc(m.doctrineBadgeTh) + ') — <span class="muted">วิชา「' + esc(m.signatureTechNameTh) + '」· ' + esc(m.weaponNameTh) + '</span></div>';
                 if (dp) {
-                  row += '<div style="margin-top:2px">🛡️ <b>รองเจ้าสำนัก:</b> ' + esc(dp.titleAndNameTh) + ' (ขั้น ' + dp.cult.stage + ' · พลัง ' + dp.power + ' · ทะเยอทะยาน ' + Math.round((dp.h && dp.h.personality && dp.h.personality.ambition) || 50) + ' / คุณธรรม ' + Math.round((dp.h && dp.h.personality && dp.h.personality.integrity) || 50) + ' / ภักดี ' + Math.round((dp.h && dp.h.personality && dp.h.personality.loyalty) || 50) + ') ';
-                  row += '<button class="btn" style="padding:1px 6px;font-size:10px" data-do="intervene-jianghu-figure" data-arg="' + esc(dp.id) + '|BOOST_STAGE">💊 หนุนรองเจ้าสำนัก</button></div>';
+                  row += '<div style="margin-top:2px">🛡️ <b>รองเจ้าสำนัก:</b> ' + esc(dp.titleAndNameTh) + ' (ขั้น ' + dp.cult.stage + ' · พลัง ' + dp.power + ' · ทะเยอทะยาน ' + Math.round((dp.h && dp.h.personality && dp.h.personality.ambition) || 50) + ' / คุณธรรม ' + Math.round((dp.h && dp.h.personality && dp.h.personality.integrity) || 50) + ' / ภักดี ' + Math.round((dp.h && dp.h.personality && dp.h.personality.loyalty) || 50) + ')</div>';
                 }
                 if (sc) {
-                  row += '<div style="margin-top:2px">🎓 <b>ศิษย์สืบทอด (ทายาทเจ้าสำนัก):</b> ' + esc(sc.titleAndNameTh) + ' (ขั้น ' + sc.cult.stage + ' · พลัง ' + sc.power + ' · แรงหนุนหลัง +' + (sc.backingBonus || 0) + ') ';
-                  row += '<button class="btn pri" style="padding:1px 6px;font-size:10px" data-do="intervene-jianghu-figure" data-arg="' + esc(sc.id) + '|GIFT_RELIC">✨ เสกของหนุนศิษย์สืบทอด</button></div>';
+                  row += '<div style="margin-top:2px">🎓 <b>ศิษย์สืบทอด (ทายาทเจ้าสำนัก):</b> ' + esc(sc.titleAndNameTh) + ' (ขั้น ' + sc.cult.stage + ' · พลัง ' + sc.power + ' · แรงหนุนหลัง +' + (sc.backingBonus || 0) + ')</div>';
                 }
                 if (anc) {
                   row += '<div style="margin-top:2px" class="muted">🐉 <b>บรรพชนพิทักษ์สำนัก:</b> ' + esc(anc.titleAndNameTh) + ' (ขั้น ' + anc.cult.stage + ' · พลัง ' + anc.power + ' · อายุ ' + anc.ageYears + ' ปี)</div>';
@@ -5955,7 +5969,7 @@
                 if (de || ce || wm) {
                   row += '<div style="margin-top:3px;padding-top:3px;border-top:1px dashed rgba(255,255,255,0.08);font-size:11px">';
                   if (de) row += '<div>⚖️ <b>ผู้อาวุโสหอวินัย (Tier 2):</b> ' + esc(de.titleAndNameTh) + ' (ขั้น ' + de.cult.stage + ' · คุณธรรม ' + Math.round((de.h && de.h.personality && de.h.personality.integrity) || 75) + ' · ดุดัน ' + Math.round((de.h && de.h.personality && de.h.personality.aggression) || 75) + ')</div>';
-                  if (ce) row += '<div>⚗️ <b>ผู้อาวุโสหอโอสถ/หลอมสร้าง (Tier 2):</b> ' + esc(ce.titleAndNameTh) + ' (ขั้น ' + ce.cult.stage + ' · ปรุงยา ' + Math.round((ce.h && ce.h.skills && ce.h.skills.ALCHEMY) || 80) + ' · ตีเหล็ก ' + Math.round((ce.h && ce.h.skills && ce.h.skills.FORGING) || 80) + ') <button class="btn" style="padding:1px 6px;font-size:10px" data-do="exchange-craft-elder" data-arg="' + esc(s.id) + '">⚗️ แลกเปลี่ยนโอสถ/แร่ (150 ศิลา)</button></div>';
+                  if (ce) row += '<div>⚗️ <b>ผู้อาวุโสหอโอสถ/หลอมสร้าง (Tier 2):</b> ' + esc(ce.titleAndNameTh) + ' (ขั้น ' + ce.cult.stage + ' · ปรุงยา ' + Math.round((ce.h && ce.h.skills && ce.h.skills.ALCHEMY) || 80) + ' · ตีเหล็ก ' + Math.round((ce.h && ce.h.skills && ce.h.skills.FORGING) || 80) + ')</div>';
                   if (wm) row += '<div>🚩 <b>ผู้อาวุโสแม่ทัพศึก (Tier 2):</b> ' + esc(wm.titleAndNameTh) + ' (ขั้น ' + wm.cult.stage + ' · พลังรบ ' + wm.power + ')</div>';
                   if (cds.length) row += '<div class="muted">🥋 <b>ทำเนียบศิษย์เอก (Tier 3 · ' + cds.length + ' คน):</b> ' + cds.map(c => esc(c.fullNameTh) + ' (ขั้น ' + c.cult.stage + ')').join(' · ') + '</div>';
                   row += '</div>';
@@ -5977,11 +5991,11 @@
             const mIdx = Object.values(ca.marketIndex || {});
             const lots = (ca.auctionHouse && ca.auctionHouse.activeLots) || [];
             h += '<h3>🐪 ดัชนีตลาดยุทธภพพลวัต · กองคาราวานการค้าศิษย์ & หอประมูลแดนเซียนรายฤดูกาล</h3><div class="card" style="border-color:var(--gold)">';
-            h += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px"><div>ราคาสินค้าทั้ง 8 หมวดผันผวนตามสงคราม ฤดูกาล และอุปสงค์จริง เจ้าคลัง/ทูตการค้าสามารถจัดขบวนคาราวานศิษย์ออกไปเก็งกำไรได้</div><button class="btn pri" style="padding:3px 9px;font-size:11.5px" data-do="dispatch-trade-caravan">🐪 จัดส่งกองคาราวานการค้า</button></div>';
+            h += '<div style="margin-bottom:6px">ราคาสินค้าทั้ง 8 หมวดผันผวนตามสงคราม ฤดูกาล และอุปสงค์จริง เจ้าคลัง/ทูตการค้าจะจัดขบวนคาราวานศิษย์ออกไปเก็งกำไรโดยอัตโนมัติ</div>';
             h += '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">' + mIdx.map(m => '<span class="chip ' + (m.trend === 'UP' ? 'ok' : m.trend === 'DOWN' ? 'r' : '') + '">' + esc(m.icon || '📦') + ' ' + esc(m.nameTh) + ' ×' + (m.multiplier || 1).toFixed(2) + (m.trend === 'UP' ? ' ▲' : m.trend === 'DOWN' ? ' ▼' : '') + '</span>').join('') + '</div>';
             if (ca.auctionHouse && ca.auctionHouse.activeLots && ca.auctionHouse.activeLots.length) {
               h += '<div style="border-top:1px dotted var(--line,#3a3f4a);padding-top:6px"><b>🔨 ลานประมูลแดนเซียนประจำฤดูกาล:</b></div>';
-              h += ca.auctionHouse.activeLots.map(lt => '<div style="padding:4px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><div><b>' + esc(lt.icon || '✦') + ' ' + esc(lt.nameTh) + '</b> <span class="chip g">ราคาประมูล ' + lt.currentBid + ' ศิลา</span> <span class="muted">(ผู้ถือราคาสูงสุด: ' + esc(lt.highestBidderNameTh) + ')</span><div class="muted" style="font-size:11px">' + esc(lt.descTh) + '</div></div>' + (lt.status === 'OPEN' ? '<button class="btn pri" style="padding:2px 8px;font-size:11px" data-do="bid-auction-lot" data-arg="' + esc(lt.lotId) + '">🔨 เคาะประมูลสู้ราคา</button>' : '<span class="chip ok">✔ ประมูลชนะแล้ว</span>') + '</div>').join('');
+              h += ca.auctionHouse.activeLots.map(lt => '<div style="padding:4px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><div><b>' + esc(lt.icon || '✦') + ' ' + esc(lt.nameTh) + '</b> <span class="chip g">ราคาประมูล ' + lt.currentBid + ' ศิลา</span> <span class="muted">(ผู้ถือราคาสูงสุด: ' + esc(lt.highestBidderNameTh) + ')</span><div class="muted" style="font-size:11px">' + esc(lt.descTh) + '</div></div>' + (lt.status === 'OPEN' ? '<span class="chip b">กำลังเปิดประมูล</span>' : '<span class="chip ok">✔ ประมูลชนะแล้ว</span>') + '</div>').join('');
             }
             h += '</div>';
           }
@@ -5991,8 +6005,7 @@
             const ga = SECT.GRAND_ASSEMBLY_BANQUET.ensure(W);
             const lastAsm = (ga.history && ga.history[0]) || null;
             h += '<h3>🏆 มหาชุมนุมยุทธภพและถกเต๋าระดับทวีป 4 สาย & สิทธิ์สำนักเจ้าภาพ</h3><div class="card" style="border-color:var(--gold)">';
-            h += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px"><div>สำนักเจ้าภาพปัจจุบัน: <b>' + esc(ga.continentalHostNameTh || W.sect.name) + '</b> <span class="chip ok">ปันผลภาษีตลาดคาราวาน +' + Math.round((ga.hostMarketTaxBonus || 0.15) * 100) + '%</span><div class="muted" style="font-size:11px">ประชันครบ 4 สาย: ประลองยุทธ์ · หลอมโอสถ/ตีศาสตรา · ค่ายกล/กลไก · ชุมนุมถกมรรคาเต๋า</div></div>' +
-              '<div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn pri" style="padding:3px 9px;font-size:11.5px" data-do="convene-grand-assembly">🏆 เปิดมหาชุมนุมยุทธภพ 4 สาย</button><button class="btn" style="padding:3px 9px;font-size:11.5px" data-do="host-spirit-banquet">🍲 จัดงานเลี้ยงฉลองปราณโอชา</button></div></div>';
+            h += '<div style="margin-bottom:6px">สำนักเจ้าภาพปัจจุบัน: <b>' + esc(ga.continentalHostNameTh || W.sect.name) + '</b> <span class="chip ok">ปันผลภาษีตลาดคาราวาน +' + Math.round((ga.hostMarketTaxBonus || 0.15) * 100) + '%</span><div class="muted" style="font-size:11px">ประชันครบ 4 สาย: ประลองยุทธ์ · หลอมโอสถ/ตีศาสตรา · ค่ายกล/กลไก · ชุมนุมถกมรรคาเต๋า (เจ้าสำนักจัดขึ้นตามวาระของโลก)</div></div>';
             if (lastAsm && Array.isArray(lastAsm.divisionResults)) {
               h += '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">' + lastAsm.divisionResults.map(d => '<span class="chip ' + (d.playerWon ? 'ok' : '') + '">' + esc(d.icon) + ' ' + esc(d.divisionNameTh) + ': ' + esc(d.winnerNameTh) + (d.titleAwardedTh ? (' [' + esc(d.titleAwardedTh) + ']') : '') + '</span>').join('') + '</div>';
             }
@@ -6002,33 +6015,21 @@
           // Patch v2.0.30: Coalition War & Siege Beacon + Emergent Unaffiliated Wandering Figures
           const wFigs = (EXPED.ensureWanderingFigures ? EXPED.ensureWanderingFigures(W) : (W.world.wanderingFigures || [])).filter(f => f && !f.dead && !f.recruitedToPlayer);
           h += '<h3>🚩 สงครามพันธมิตรร่วมทัพ & สัญญาณขอทัพหนุนยามถูกปิดล้อม</h3><div class="card">';
-          h += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><div>เชิญสำนักพันธมิตรที่มีไมตรีสูง (≥60) ส่งผู้อาวุโสแม่ทัพศึกมาร่วมกรีฑาทัพตีค่ายศัตรู หรือจุดพลุสัญญาณเรียกทัพหนุนมาตีขนาบหลังข้าศึกยามสำนักถูกปิดล้อม</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri" style="padding:3px 9px;font-size:11.5px" data-do="launch-coalition-offensive">🚩 เปิดศึกพันธมิตรร่วมทัพ</button><button class="btn" style="padding:3px 9px;font-size:11.5px" data-do="trigger-siege-beacon">🔥 จุดพลุสัญญาณเรียกทัพหนุนพันธมิตร</button></div></div></div>';
+          h += '<div class="muted">สำนักพันธมิตรที่มีไมตรีสูง (≥60) และเจ้าสำนักจะตัดสินใจส่งทัพหนุนหรือจุดพลุสัญญาณตามสถานการณ์ศึกจริงโดยอัตโนมัติ</div></div>';
 
           h += '</div><div class="subcat-pane" data-subcat="LEGENDS"' + ((subTab === 'ALL' || subTab === 'LEGENDS' || subTab === 'FACTIONS') ? '' : ' style="display:none"') + '><h3>🧭 ทำเนียบยอดคนอิสระไร้สังกัดแบบสุ่มอุบัติ (' + wFigs.length + ' คน)</h3><div class="card">';
-          h += '<div class="muted" style="margin-bottom:6px">จอมยุทธ์พเนจร หมอยาเทวดาเร้นกาย จอมโจรคุณธรรม และนักวางค่ายกลพเนจรที่เดินทางท่องยุทธภพ สามารถท้าประลอง ขอรับการรักษา ผูกมิตร หรือชักชวนเข้าสำนักของเราได้</div>';
-          h += wFigs.map(wf => '<div style="padding:6px 0;border-top:1px dotted var(--line,#3a3f4a);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
-            '<div style="flex:1;min-width:220px"><b>' + esc(wf.icon || '🧭') + ' ' + esc(wf.titleAndNameTh) + '</b> <span class="chip b">' + esc(wf.archetypeBadgeTh || wf.archetypeNameTh) + '</span> <span class="chip g">' + esc((CULT && CULT.PATHS && CULT.PATHS[wf.cult.path] && CULT.PATHS[wf.cult.path].nameTh) || wf.cult.path) + ' ขั้น ' + wf.cult.stage + ' · พลัง ' + wf.power + '</span> <span class="chip">ไมตรี ' + Math.round(wf.affinity || 25) + '/100</span>' +
-            '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(wf.descTh || '') + '</div></div>' +
-            '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
-            (wf.archetypeId === 'SWORD_SEEKER' ? '<button class="btn pri" style="padding:2px 7px;font-size:11px" data-do="interact-wandering-figure" data-arg="' + esc(wf.id) + '|DUEL">⚔️ ท้าประลองยุทธ์</button>' : '') +
-            (wf.archetypeId === 'HERMIT_DOCTOR' ? '<button class="btn pri" style="padding:2px 7px;font-size:11px" data-do="interact-wandering-figure" data-arg="' + esc(wf.id) + '|HEAL_DISCIPLE">⚕️ ขอรับการรักษา/โอสถ (120 ศิลา)</button>' : '') +
-            (wf.archetypeId === 'UNORTHODOX_BANDIT' ? '<button class="btn pri" style="padding:2px 7px;font-size:11px" data-do="interact-wandering-figure" data-arg="' + esc(wf.id) + '|BEFRIEND">🍶 ร่วมดื่มสุราผูกมิตร</button><button class="btn dan" style="padding:2px 7px;font-size:11px" data-do="interact-wandering-figure" data-arg="' + esc(wf.id) + '|SUPPRESS">⚔️ ปราบปราม</button>' : '') +
-            (wf.archetypeId === 'ROGUE_ARRAYIST' ? '<button class="btn pri" style="padding:2px 7px;font-size:11px" data-do="interact-wandering-figure" data-arg="' + esc(wf.id) + '|REVEAL_SECRET_REALM">🧭 ถามพิกัดแดนลับ</button>' : '') +
-            '<button class="btn ok" style="padding:2px 7px;font-size:11px" data-do="recruit-wandering-figure" data-arg="' + esc(wf.id) + '">🤝 ชักชวนเข้าสำนัก</button>' +
-            '</div></div>').join('') + '</div>';
+          h += '<div class="muted" style="margin-bottom:6px">จอมยุทธ์พเนจร หมอยาเทวดาเร้นกาย จอมโจรคุณธรรม และนักวางค่ายกลพเนจรที่เดินทางท่องยุทธภพและมีปฏิสัมพันธ์กับสำนักต่าง ๆ โดยอัตโนมัติ</div>';
+          h += wFigs.map(wf => '<div style="padding:6px 0;border-top:1px dotted var(--line,#3a3f4a)">' +
+            '<div><b>' + esc(wf.icon || '🧭') + ' ' + esc(wf.titleAndNameTh) + '</b> <span class="chip b">' + esc(wf.archetypeBadgeTh || wf.archetypeNameTh) + '</span> <span class="chip g">' + esc((CULT && CULT.PATHS && CULT.PATHS[wf.cult.path] && CULT.PATHS[wf.cult.path].nameTh) || wf.cult.path) + ' ขั้น ' + wf.cult.stage + ' · พลัง ' + wf.power + '</span> <span class="chip">ไมตรี ' + Math.round(wf.affinity || 25) + '/100</span></div>' +
+            '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(wf.descTh || '') + '</div></div>').join('') + '</div>';
 
           // Wandering Legends Card
           h += '<h3>🐉 ทำเนียบผู้บำเพ็ญในตำนานพเนจร & ปรมาจารย์เร้นกายหวนคืนสู่ยุทธภพ (' + legends.length + ' คน)</h3>';
           h += '<div class="card"><div class="muted" style="margin-bottom:6px">ยอดคนอิสระไร้สังกัดระดับขั้น 7–9 ที่สุ่มกำเนิดใหม่ทุกครั้ง สามารถต่อสู้ บาดเจ็บ หรือถูกสังหารได้ และเมื่อสิ้นชีพจะมีปรมาจารย์ที่เคยสาบสูญปิดด่านพันปีหวนคืนสู่ยุทธภพขึ้นมาแทนที่ตามธรรมชาติ</div>';
-          h += legends.map(l => '<div style="padding:6px 0;border-top:1px dotted var(--line,#3a3f4a);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
-            '<div style="flex:1;min-width:220px"><b>🐉 ' + esc(l.titleAndNameTh) + '</b> <span class="chip g">' + esc((CULT && CULT.PATHS && CULT.PATHS[l.cult.path] && CULT.PATHS[l.cult.path].nameTh) || l.cult.path) + ' ขั้น ' + l.cult.stage + ' · พลัง ' + l.power + '</span> <span class="chip">' + esc(l.alignmentLabelTh) + '</span>' + (l.isReemergence ? ' <span class="chip v">🌟 หวนคืนหลังสาบสูญ</span>' : '') +
+          h += legends.map(l => '<div style="padding:6px 0;border-top:1px dotted var(--line,#3a3f4a)">' +
+            '<div><b>🐉 ' + esc(l.titleAndNameTh) + '</b> <span class="chip g">' + esc((CULT && CULT.PATHS && CULT.PATHS[l.cult.path] && CULT.PATHS[l.cult.path].nameTh) || l.cult.path) + ' ขั้น ' + l.cult.stage + ' · พลัง ' + l.power + '</span> <span class="chip">' + esc(l.alignmentLabelTh) + '</span>' + (l.isReemergence ? ' <span class="chip v">🌟 หวนคืนหลังสาบสูญ</span>' : '') + '</div>' +
             '<div class="muted" style="font-size:11.5px;margin-top:2px">ศาสตรา: <b>' + esc(l.weaponNameTh) + '</b> · วิชาคู่กาย:「' + esc(l.signatureTechNameTh) + '」· ' + esc(l.personalitySummaryTh) + '</div>' +
-            '<div class="muted" style="font-size:11px">ประวัติ: ' + esc(l.reemergenceOriginTh) + '</div></div>' +
-            '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
-            '<button class="btn pri" style="padding:3px 7px;font-size:11px" data-do="intervene-jianghu-figure" data-arg="' + esc(l.id) + '|GIFT_RELIC">✨ เสกศาสตราให้</button>' +
-            '<button class="btn" style="padding:3px 7px;font-size:11px" data-do="intervene-jianghu-figure" data-arg="' + esc(l.id) + '|BOOST_STAGE">💊 ประทานโอสถ</button>' +
-            '<button class="btn dan" style="padding:3px 7px;font-size:11px" data-do="intervene-jianghu-figure" data-arg="' + esc(l.id) + '|SMITE">⚡ ทดสอบมรณกรรม/หวนคืน</button>' +
-            '</div></div>').join('');
+            '<div class="muted" style="font-size:11px">ประวัติ: ' + esc(l.reemergenceOriginTh) + '</div></div>').join('');
           if (fallenLegs.length) {
             h += '<div class="muted" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line,#3a3f4a);font-size:11px">🕯️ <b>ทำเนียบตำนานผู้ดับสูญไปแล้ว:</b> ' + fallenLegs.map(f => esc(f.titleAndNameTh) + ' (' + esc(f.deathCauseTh || 'ดับสูญ') + ')').join(' · ') + '</div>';
           }
@@ -6036,7 +6037,7 @@
         h += '<div class="subcat-pane" data-subcat="REALMS"' + ((subTab === 'ALL' || subTab === 'REALMS') ? '' : ' style="display:none"') + '>';
           const mRanks = (W.world && Array.isArray(W.world.martialRankings)) ? W.world.martialRankings : [];
           h += '<h3>🏆 งานประลองยุทธภพสิบทิศ & ทำเนียบยอดฝีมือใต้หล้า</h3><div class="card">';
-          h += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px"><span class="muted">ตัวแทน 19 สำนัก ยอดคนในตำนาน และศิษย์เอกของเราประลองชิงความเป็นหนึ่งตามวงจรฤดูกาล</span><button class="btn pri" style="padding:3px 9px;font-size:11.5px" data-do="hold-martial-assembly">🏆 จัดงานประลองยุทธภพสิบทิศ</button></div>';
+          h += '<div class="muted" style="margin-bottom:6px">ตัวแทน 19 สำนัก ยอดคนในตำนาน และศิษย์เอกของเราประลองชิงความเป็นหนึ่งตามวงจรฤดูกาล</div>';
           if (mRanks.length) {
             h += mRanks.map(r => '<div class="logrow"><span><b>อันดับ ' + r.rank + ': ' + esc(r.nameTh) + '</b> <span class="chip ' + (r.isPlayer ? 'ok' : 'g') + '">' + esc(r.sectNameTh) + '</span></span><span class="muted">วิชา「' + esc(r.techNameTh) + '」· ' + esc(r.weaponNameTh) + ' (คะแนนประลอง ' + r.score + ')</span></div>').join('');
           } else {
@@ -6259,10 +6260,10 @@
       if (forecast) {
         h += "<div>ผู้ประเมินหลัก: <b>" + esc(leadNpc ? HC.fullName(leadNpc) : "-") + "</b> · ความพร้อม: <b style=\"color:" + (forecast.ready ? "#5fd38a" : "#f0a030") + "\">" + (forecast.ready ? "✔ พร้อมดำเนินการ" : "⏳ ต้องเตรียมตัวเพิ่ม") + "</b> (" + esc(forecast.reasonTh || "") + ")</div>";
       }
-      h += "<div style=\"margin-top:6px;font-size:12px\"><b>เลือกแนวทางรับมือเมื่อคณะเดินทางไปถึง:</b></div><div style=\"display:flex;gap:4px;flex-wrap:wrap;margin-top:4px\">";
-      ["auto"].concat(approaches).forEach(ap => {
+      h += "<div style=\"margin-top:6px;font-size:12px\"><b>แนวทางที่คณะสืบค้นอาจเลือกใช้ตามความถนัด:</b></div><div style=\"display:flex;gap:4px;flex-wrap:wrap;margin-top:4px\">";
+      approaches.forEach(ap => {
         const on = curApp === ap;
-        h += "<button type=\"button\" class=\"chip " + (on ? "g" : "") + "\" data-do=\"set-clue-approach\" data-arg=\"" + esc(inst.instanceId + "|" + ap) + "\" style=\"cursor:pointer\">" + esc(appNames[ap] || ap) + "</button>";
+        h += "<span class=\"chip " + (on ? "g" : "") + "\">" + esc(appNames[ap] || ap) + "</span>";
       });
       h += "</div></div>";
     }
@@ -7449,12 +7450,12 @@
         h += '<h3>🌬️ วิชาตัวเบาและการเคลื่อนที่ในสำนัก/ยุทธภพ (Qinggong & Flight)</h3><div class="card" style="border-color:' + esc(qg.spec.color || '#48cae4') + '">';
         h += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">';
         h += '<div><span class="chip g" style="border-color:' + esc(qg.spec.color || '#48cae4') + '">' + qg.spec.icon + ' <b>' + esc(qg.spec.nameTh) + '</b></span> <span class="chip b">ความเร็วสำนัก ×' + qg.speedMult.toFixed(2) + '</span> <span class="chip">ผลาญปราณ ' + qg.qiCostPerTick.toFixed(2) + '/ทิค</span>' + (qg.airborne ? ' <span class="chip ok">✈️ บินลัดสิ่งกีดขวาง</span>' : '') + (qg.exhaustedFallback ? ' <span class="chip r">⚠️ ปราณต่ำ พักเดินพื้นชั่วคราว</span>' : '') + (qg.weaponPenaltyActive ? ' <span class="chip r">⚠️ ไร้ศาสตรา (ความเร็วกระบี่บินลดลง)</span>' : '') + '</div>';
-        h += '<button class="btn pri" style="padding:2px 8px;font-size:11px" data-do="demo-qinggong-flight" data-arg="' + esc(n.id) + '">🚀 ทดสอบเหินเวหา/วิ่งปราณบนแผนที่</button>';
         h += '</div>';
         h += '<div class="muted" style="font-size:11.5px;margin-top:4px"><b>จุดเด่น:</b> ' + esc(qg.spec.prosTh) + '<br><b>ข้อจำกัด:</b> ' + esc(qg.spec.consTh) + '<br><b>สถิติสะสม:</b> เคลื่อนที่ ' + Math.round(st.totalTilesMoved || 0) + ' ช่อง · เหินเวหา ' + Math.round(st.totalTilesFlown || 0) + ' ช่อง · ใช้ปราณสะสม ' + Math.round(st.totalQiSpent || 0) + ' แต้ม</div>';
-        h += '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:11px">เลือกรูปแบบการเคลื่อนที่:</span>';
-        [['AUTO', '⚙️ อัตโนมัติ (ดีสุด)']].concat(qg.unlockedModes.map(mId => [mId, CULT.QINGGONG.MODES[mId].icon + ' ' + CULT.QINGGONG.MODES[mId].shortTh])).forEach(([mKey, mLbl]) => {
-          h += '<button class="btn' + (curPref === mKey ? ' pri' : '') + '" style="padding:2px 7px;font-size:10.5px" data-do="set-npc-qinggong-mode" data-arg="' + esc(n.id + '|' + mKey) + '">' + esc(mLbl) + '</button>';
+        h += '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:11px">รูปแบบวิชาตัวเบาที่ปลดล็อกแล้ว:</span>';
+        qg.unlockedModes.forEach(mId => {
+          const isCur = qg.modeId === mId;
+          h += '<span class="chip' + (isCur ? ' ok' : '') + '">' + CULT.QINGGONG.MODES[mId].icon + ' ' + esc(CULT.QINGGONG.MODES[mId].shortTh) + '</span>';
         });
         h += '</div>';
         h += '<details style="margin-top:6px;font-size:11.5px"><summary style="cursor:pointer;color:var(--gold)">⚖️ เปรียบเทียบ「ขี่กระบี่บิน (ขั้น 3+)」กับ「เหาะเหินเดินอากาศเซียนอมตะ (ขั้น 6+)」</summary>';
@@ -7519,7 +7520,6 @@
           const inf = INFO[k], parts = ex.parts[k] || [];
           return '<details style="border-bottom:1px solid var(--line,#3a3f4a);padding:3px 0"><summary style="cursor:pointer;display:flex;justify-content:space-between"><span>' + inf.icon + ' ' + inf.nameTh + '</span><b>' + fmt(k, ex.v[k]) + '</b></summary><div class="muted" style="font-size:12px;padding:2px 0 4px 6px">' + esc(inf.desc) + '<br>' + parts.map(q => '• ' + esc(q[0]) + ' : ' + (q[1] === 'b' ? 'ฐาน ' + Math.round(q[2]) : q[1] === 'p' ? (q[2] >= 0 ? '+' : '') + Math.round(q[2] * 1000) / 10 + '%' : (q[2] >= 0 ? '+' : '') + Math.round(q[2] * 10) / 10)).join('<br>') + '</div></details>';
         }).join('');
-        if (g.STATS && g.STATS.purgeExpired) g.STATS.purgeExpired(n, W.t);
         const bf = (n.buffs || []).filter(b => b && b.until > W.t), sx = (n.sx || []).filter(x => x && x.until > W.t);
         const fb = (g.FISHING && g.FISHING.activeFoodBuff) ? g.FISHING.activeFoodBuff(W, n) : null;
         if (bf.length) h += '<div style="margin-top:6px">✨ <b>บัฟและโอสถหนุนนำที่ทำงานอยู่:</b> ' + bf.map(b => '<span class="chip b">' + (b.icon ? b.icon + ' ' : '💊 ') + esc(b.nameTh || b.name || b.id) + ' (เหลือ ' + Math.max(0, Math.round(b.until - W.t)) + ' นาที' + (b.shieldHp > 0 ? ' · เกราะ ' + Math.round(b.shieldHp) : '') + (b.cheatDeath ? ' · คุ้มชีพนิพพาน' : '') + ')</span>').join('') + '</div>';
@@ -8309,7 +8309,7 @@
         h += "<div style=\"margin-top:10px;border-top:1px solid var(--line,#3a3f4a);padding-top:6px\"><b>สัตว์อสูรในพันธสัญญาปัจจุบัน (" + pData.pets.length + " ตัว):</b></div>";
         pData.pets.forEach(pt => {
           const fsBadge = pt.fourSymbol && CULT.FOUR_SYMBOL_BLOODLINES && CULT.FOUR_SYMBOL_BLOODLINES[pt.fourSymbol] ? (" <span class=\"chip g\">" + CULT.FOUR_SYMBOL_BLOODLINES[pt.fourSymbol].icon + " " + esc(CULT.FOUR_SYMBOL_BLOODLINES[pt.fourSymbol].nameTh) + "</span>") : "";
-          h += "<div class=\"logrow\" style=\"align-items:center;gap:6px\"><div style=\"flex:1\"><b>" + (pt.fourSymbol ? "🌟 " : pt.sovereignAwakened ? "👑 " : "🐾 ") + esc(pt.nameTh) + "</b> <span class=\"chip " + (pt.active ? "ok" : "") + "\">" + (pt.active ? "ออกรบ" : "สำรอง") + " · T" + pt.tier + " · ขั้นเติบโต " + (pt.growthStage || 1) + "/5</span>" + fsBadge + "<div class=\"muted\" style=\"font-size:11px\">ความภักดี " + Math.round(pt.loyalty || 0) + "% · ความอิ่ม " + Math.round(pt.satisfaction || 0) + "% · Bond XP " + Math.round(pt.bondXp || 0) + "</div></div><div style=\"display:flex;gap:4px;flex-wrap:wrap\"><button class=\"btn\" data-do=\"edit-pet-feed\" data-arg=\"" + pt.uid + "\">🍖 ให้อาหาร</button><button class=\"btn pri\" data-do=\"edit-pet-awaken\" data-arg=\"" + pt.uid + "\">👑 ปลุกราชันย์</button><button class=\"btn pri\" data-do=\"edit-pet-four-symbol\" data-arg=\"" + pt.uid + "|\">🌟 ปลุก 4 เทพอสูร</button><button class=\"btn dan\" data-do=\"edit-pet-release\" data-arg=\"" + pt.uid + "\">ปลดปล่อย</button></div></div>";
+          h += "<div class=\"logrow\" style=\"align-items:center;gap:6px\"><div style=\"flex:1\"><b>" + (pt.fourSymbol ? "🌟 " : pt.sovereignAwakened ? "👑 " : "🐾 ") + esc(pt.nameTh) + "</b> <span class=\"chip " + (pt.active ? "ok" : "") + "\">" + (pt.active ? "ออกรบ" : "สำรอง") + " · T" + pt.tier + " · ขั้นเติบโต " + (pt.growthStage || 1) + "/5</span>" + fsBadge + "<div class=\"muted\" style=\"font-size:11px\">ความภักดี " + Math.round(pt.loyalty || 0) + "% · ความอิ่ม " + Math.round(pt.satisfaction || 0) + "% · Bond XP " + Math.round(pt.bondXp || 0) + "</div></div><div style=\"display:flex;gap:4px;flex-wrap:wrap\"><button class=\"btn pri\" data-do=\"edit-pet-awaken\" data-arg=\"" + pt.uid + "\">👑 ปลุกราชันย์</button><button class=\"btn pri\" data-do=\"edit-pet-four-symbol\" data-arg=\"" + pt.uid + "|\">🌟 ปลุก 4 เทพอสูร</button><button class=\"btn dan\" data-do=\"edit-pet-release\" data-arg=\"" + pt.uid + "\">ปลดปล่อย</button></div></div>";
         });
       }
       h += "<h4 style='margin-top:12px'>🛡️ กองอสูรพิทักษ์ประตู (สูงสุด 4 ตัว)</h4><div class='muted'>เลือกอสูรสำรองของสำนักให้ร่วมป้องกันเมื่อมีการบุก</div>";
@@ -8348,33 +8348,16 @@
       const doc = pData.supportDoctrine || { triagePriority: "BALANCED", minHpThreshold: 65, autoBuffBeforeBattle: true };
       const facs = pData.specialistFacilities || {};
 
-      h += "<h3>4. 🐣 ระบบผสมพันธุ์สัตว์อสูร & คอกสัตว์วิญญาณสำนัก (Breeding & Menagerie)</h3><div class=\"card\">";
-      h += "<div class=\"muted\" style=\"margin-bottom:6px\">ผสมพันธุ์สัตว์อสูร 2 ตัวเพื่อสืบทอดสายเลือด บทบาท และมีโอกาสปลุกสายเลือดเทพอสูรขั้นสูง (+1 Tier สูงสุด T7) · คอกสัตว์วิญญาณสำนักมีอสูรพักฟื้น <b>" + (pData.menagerie ? pData.menagerie.length : 0) + " ตัว</b></div>";
-      if (allPetPool.length >= 2) {
-        h += "<div class=\"edit-grid\">";
-        h += "<div class=\"edit-field\"><label>พ่อพันธุ์ (Parent A)</label><select id=\"breedParentASel\">" + allPetPool.map((pt, idx) => "<option value=\"" + pt.uid + "\">" + (pt.ownerId ? ("🐾 " + esc(pt.nameTh)) : ("🏯 คอก: " + esc(pt.nameTh))) + " (T" + pt.tier + " · " + esc(pt.bloodlineTrait || "NORMAL") + ")</option>").join("") + "</select></div>";
-        h += "<div class=\"edit-field\"><label>แม่พันธุ์ (Parent B)</label><select id=\"breedParentBSel\">" + allPetPool.map((pt, idx) => "<option value=\"" + pt.uid + "\"" + (idx === 1 ? " selected" : "") + ">" + (pt.ownerId ? ("🐾 " + esc(pt.nameTh)) : ("🏯 คอก: " + esc(pt.nameTh))) + " (T" + pt.tier + " · " + esc(pt.bloodlineTrait || "NORMAL") + ")</option>").join("") + "</select></div>";
-        h += "</div>";
-        h += "<div style=\"margin-top:8px;display:flex;gap:6px\"><button class=\"btn pri\" data-do=\"edit-pet-breed\">🐣 ผสมพันธุ์สัตว์อสูรทันที</button></div>";
-      } else {
-        h += "<div class=\"muted\">ต้องมีสัตว์อสูรในสำนักอย่างน้อย 2 ตัวจึงจะสามารถผสมพันธุ์ได้</div>";
-      }
+      h += "<h3>4. 🐣 คอกสัตว์วิญญาณสำนัก (Sect Menagerie)</h3><div class=\"card\">";
+      h += "<div class=\"muted\">คอกสัตว์วิญญาณสำนักมีอสูรพักฟื้น <b>" + (pData.menagerie ? pData.menagerie.length : 0) + " ตัว</b> (สัตว์อสูรและศิษย์ผู้ดูแลจะผสมพันธุ์และเติบโตตามธรรมชาติของโลก)</div>";
       h += "</div>";
 
       h += '</div><div class="subcat-pane" data-subcat="FACILITIES"' + ((ePetSub === 'ALL' || ePetSub === 'FACILITIES') ? '' : ' style="display:none"') + '>';
-      // 5. Sect Support & Medical Triage Doctrine
-      h += "<h3>5. 🪷 นโยบายซัพพอร์ตและการรักษาสำนัก (Sect Support Doctrine)</h3><div class=\"card\">";
-      h += "<div class=\"muted\" style=\"margin-bottom:6px\">กำหนดลำดับความสำคัญในการเดินปราณรักษาและแจกบัฟของศิษย์สาย <b>SAGE_SUPPORT</b> และหมอหลวงประจำสำนัก</div>";
-      h += "<div class=\"edit-grid\">";
-      h += "<div class=\"edit-field\"><label>ลำดับความสำคัญ (Triage Priority)</label><select id=\"editTriagePriority\">" + [
-        ["BALANCED", "สมดุลเมตตา (BALANCED — ช่วยทุกคนตามความเหมาะสม)"],
-        ["ELDER_FIRST", "ผู้อาวุโสก่อน (ELDER_FIRST — เน้นเจ้าสำนักและผู้อาวุโส)"],
-        ["SEVEREST_FIRST", "ผู้บาดเจ็บหนักสุดก่อน (SEVEREST_FIRST — เน้นฉุกเฉิน)"],
-        ["VANGUARD_FIRST", "ทัพหน้าแนวรบก่อน (VANGUARD_FIRST — เน้นนักรบ/ผู้ตรวจการ)"]
-      ].map(([k, v]) => "<option value=\"" + k + "\"" + (doc.triagePriority === k ? " selected" : "") + ">" + v + "</option>").join("") + "</select></div>";
-      h += "<div class=\"edit-field\"><label>เกณฑ์ HP เริ่มรักษา (Min HP Threshold 20–95%)</label><input id=\"editMinHpThresh\" type=\"number\" min=\"20\" max=\"95\" value=\"" + (doc.minHpThreshold || 65) + "\"></div>";
-      h += "</div>";
-      h += "<div style=\"margin-top:8px\"><button class=\"btn pri\" data-do=\"edit-save-doctrine\">🪷 บันทึกนโยบายซัพพอร์ตสำนัก</button></div>";
+      // 5. Sect Support & Medical Triage Doctrine (Read-Only Autonomous Status)
+      const triageLabels = { BALANCED: "สมดุลเมตตา (BALANCED)", ELDER_FIRST: "ผู้อาวุโสก่อน (ELDER_FIRST)", SEVEREST_FIRST: "ผู้บาดเจ็บหนักสุดก่อน (SEVEREST_FIRST)", VANGUARD_FIRST: "ทัพหน้าแนวรบก่อน (VANGUARD_FIRST)" };
+      h += "<h3>5. 🪷 นโยบายซัพพอร์ตและการรักษาสำนัก (ตัดสินใจโดยเจ้าสำนัก/ผู้อาวุโส)</h3><div class=\"card\">";
+      h += "<div>ลำดับความสำคัญปัจจุบัน: <b>" + esc(triageLabels[doc.triagePriority] || doc.triagePriority || "BALANCED") + "</b> · เกณฑ์เริ่มรักษา: <b>HP &lt; " + (doc.minHpThreshold || 65) + "%</b></div>";
+      h += "<div class=\"muted\" style=\"margin-top:4px\">ศิษย์สาย SAGE_SUPPORT และหมอหลวงสำนักดำเนินงานรักษาตามนโยบายนี้โดยอัตโนมัติ</div>";
       h += "</div>";
 
       // 6. Specialist Sect Facilities
@@ -8482,7 +8465,7 @@
       const selSect = dipData.selectedSect;
       if (selSect) UI.editDipSectId = selSect.id;
       h += "<h3>📜 จัดการการทูตและสำนักในยุทธภพ (Edit Hub Diplomacy)</h3><div class=\"card\">";
-      h += "<div class=\"muted\" style=\"margin-bottom:6px\">เลือกสำนักเป้าหมายเพื่อปรับค่าความสัมพันธ์ ลงนามหรือยกเลิกสนธิสัญญา ล้างคูลดาวน์ ส่งกองคาราวานแลกเปลี่ยน หรือจำลองศึกทูตประลองได้โดยตรง</div>";
+      h += "<div class=\"muted\" style=\"margin-bottom:6px\">เลือกสำนักเป้าหมายเพื่อปรับค่าความสัมพันธ์ ลงนามหรือยกเลิกสนธิสัญญา หรือล้างคูลดาวน์ทางการทูต</div>";
       h += "<div class=\"edit-grid\">";
       h += "<div class=\"edit-field\"><label>เลือกสำนักในยุทธภพ</label><select id=\"editDipSectSel\">" + dipData.sects.map(s => "<option value=\"" + s.id + "\"" + (selSect && selSect.id === s.id ? " selected" : "") + ">" + esc(s.nameTh) + " (" + esc(CONTENT.TREATY_TH[s.treaty] || s.treaty) + " · สัมพันธ์ " + s.attitude + ")</option>").join("") + "</select></div>";
       if (selSect) {
@@ -8492,34 +8475,13 @@
       }
       h += "</div></div>";
 
-      if (selSect) {
-        h += "<h3>1. ปฏิบัติการทางการทูตและคาราวานพันธมิตร</h3><div class=\"card\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\">";
-        h += "<button class=\"btn pri\" data-do=\"edit-dip-exchange\">🚚 ส่งคาราวานแลกเปลี่ยนทันที (รับผลึกสายย่อย+ตำรับ)</button>";
-        h += "<button class=\"btn\" data-do=\"edit-dip-envoy\" data-arg=\"normal\">⚔️ เรียกทูตคู่ปรับมาประลอง (สู้จริงตามพลัง)</button>";
-        h += "<button class=\"btn\" data-do=\"edit-dip-envoy\" data-arg=\"win\">⚔️ บังคับสำนักเราชนะทูต (+45 CP, +60 ศิลา)</button>";
-        h += "<button class=\"btn dan\" data-do=\"edit-dip-envoy\" data-arg=\"loss\">⚔️ บังคับสำนักเราแพ้ทูต</button>";
-        h += "</div></div>";
-      }
-
-      // Political Event Hub
+      // Political Event Hub (Read-Only Autonomous Status)
       h += "<h3>2. วิกฤตและเหตุการณ์การเมือง (Political Events Hub)</h3><div class=\"card\">";
       if (dipData.activeEvent) {
         const ev = dipData.activeEvent;
-        h += "<b>⚡ กำลังเกิดเหตุการณ์: " + esc(ev.titleTh) + "</b><div class=\"muted\" style=\"margin-top:2px\">" + esc(ev.descTh) + "</div>";
-        h += "<div style=\"display:flex;gap:6px;margin-top:8px;flex-wrap:wrap\">";
-        if (ev.kind === "SPECIALTY_CARAVAN") {
-          h += "<button class=\"btn pri\" data-do=\"edit-dip-resolveevent\" data-arg=\"ACCEPT\">ยอมรับการแลกเปลี่ยน</button><button class=\"btn dan\" data-do=\"edit-dip-resolveevent\" data-arg=\"DECLINE\">ปฏิเสธ</button>";
-        } else if (ev.kind === "TRIBUTE_DEMAND") {
-          h += "<button class=\"btn\" data-do=\"edit-dip-resolveevent\" data-arg=\"PARLEY\">เจรจาทางการทูต</button><button class=\"btn pri\" data-do=\"edit-dip-resolveevent\" data-arg=\"PAY\">ยอมจ่ายค่าคุ้มครอง</button><button class=\"btn dan\" data-do=\"edit-dip-resolveevent\" data-arg=\"DEFY\">ยืนหยัดปฏิเสธ</button>";
-        } else if (ev.kind === "DOCTRINE_SUMMIT") {
-          h += "<button class=\"btn pri\" data-do=\"edit-dip-resolveevent\" data-arg=\"ATTEND\">ส่งตัวแทนร่วมชุมนุม</button><button class=\"btn\" data-do=\"edit-dip-resolveevent\" data-arg=\"SKIP\">งดเข้าร่วม</button>";
-        } else {
-          h += "<button class=\"btn dan\" data-do=\"edit-dip-resolveevent\" data-arg=\"ASSERT\">แสดงกำลังคุ้มครอง</button><button class=\"btn pri\" data-do=\"edit-dip-resolveevent\" data-arg=\"COMPROMISE\">ตกลงแบ่งปัน</button>";
-        }
-        h += "</div>";
+        h += "<b>⚡ กำลังเกิดเหตุการณ์: " + esc(ev.titleTh) + "</b><div class=\"muted\" style=\"margin-top:2px\">" + esc(ev.descTh) + " (เจ้าสำนักและสภาผู้อาวุโสจะตัดสินใจรับมือเองตามนิสัยและสถานการณ์)</div>";
       } else {
-        h += "<div class=\"muted\" style=\"margin-bottom:6px\">ขณะนี้ไม่มีเหตุการณ์การเมืองค้างอยู่ — สามารถจุดประกายเหตุการณ์เพื่อทดสอบได้ทันที:</div>";
-        h += "<div style=\"display:flex;gap:6px;flex-wrap:wrap;align-items:center\"><select id=\"editDipSpawnEventKind\"><option value=\"SPECIALTY_CARAVAN\">ขบวนแลกเปลี่ยนของวิเศษ (SPECIALTY_CARAVAN)</option><option value=\"TRIBUTE_DEMAND\">คำขาดเรียกค่าคุ้มครอง (TRIBUTE_DEMAND)</option><option value=\"DOCTRINE_SUMMIT\">เทียบเชิญชุมนุมมรรคา (DOCTRINE_SUMMIT)</option><option value=\"BORDER_HERB_DISPUTE\">ข้อพิพาททรัพยากรชายแดน (BORDER_HERB_DISPUTE)</option></select><button class=\"btn pri\" data-do=\"edit-dip-spawnevent\">⚡ จุดประกายเหตุการณ์</button></div>";
+        h += "<div class=\"muted\">ขณะนี้ไม่มีเหตุการณ์การเมืองค้างอยู่ — เหตุการณ์ระหว่างสำนักจะอุบัติและคลี่คลายตามการจำลองโลก</div>";
       }
       h += "</div>";
     } else if (tab === "sanctum") {
@@ -8541,11 +8503,6 @@
           h += "<div style=\"padding:2px 0;font-size:12px\"><b>ชั้น " + fl.floor + " (" + esc(fl.nameTh) + "):</b> " + esc(fl.guardianNameTh) + " [พลัง " + fl.basePower + " · T" + fl.tier + " · " + fl.weaponType + "] — ผลึกการันตี: <span class=\"chip g\">" + esc(ECO.REFINEMENT_CATALYSTS[fl.catalystId]?.nameTh || fl.catalystId) + "</span></div>";
         });
         h += "</div>";
-
-        h += "<div style=\"margin-top:8px;padding-top:6px;border-top:1px solid var(--line,#3a3f4a)\"><b>จำลองการลงสำรวจวิหารทันที (Instant Run):</b><div style=\"display:flex;gap:6px;margin-top:4px;flex-wrap:wrap\">";
-        h += "<button class=\"btn pri\" data-do=\"edit-sanctum-run\" data-arg=\"clear\">🏛️ ผ่านฉลุย 3 ชั้น (Force Clear — รับผลึกการันตี + สุ่มโบนัส)</button>";
-        h += "<button class=\"btn\" data-do=\"edit-sanctum-run\" data-arg=\"sim\">⚔️ สู้จริงตามพลัง (อาจถอยทัพตามพลังชีวิต)</button>";
-        h += "</div></div>";
       }
       h += "</div>";
 
@@ -8579,12 +8536,10 @@
       });
 
       if (!refinableGear.length) {
-        h += "<div class=\"muted\">ยังไม่พบอุปกรณ์ T4–T6 ในสำนัก สามารถเสกไอเทมในแท็บ \"เสกไอเทม\" ก่อนนำมาขัดเกลา</div>";
+        h += "<div class=\"muted\">ยังไม่พบอุปกรณ์ T3–T7 ในสำนัก สามารถเสกไอเทมในแท็บ \"เสกไอเทม\" เพื่อให้ช่างตีเหล็กสำนักนำไปขัดเกลา</div>";
       } else {
-        h += "<div class=\"edit-grid\"><div class=\"edit-field\"><label>เลือกอุปกรณ์ที่จะขัดเกลา</label><select id=\"editRefineGearSel\">" + refinableGear.map(r => "<option value=\"" + (r.gear.uid || r.gear.id) + "|" + (r.ownerId || "") + "\">" + esc(r.gear.nameTh) + " [T" + r.gear.tier + " · " + r.gear.slot + " · คุณภาพ " + Math.round((r.gear.q || 1) * 100) + "%] — " + esc(r.ownerName) + "</option>").join("") + "</select></div>";
-        h += "<div class=\"edit-field\"><label>เลือกผลึกขัดเกลา</label><select id=\"editRefineCatSel\">" + Object.values(ECO.REFINEMENT_CATALYSTS).map(c => "<option value=\"" + c.id + "\">" + esc(c.nameTh) + " (เพิ่มคุณภาพ +" + Math.round(c.qualityBoost * 100) + "% / เพดาน " + Math.round(c.maxQuality * 100) + "%) [มี " + (cats[c.id] || 0) + "]</option>").join("") + "</select></div>";
-        h += "</div>";
-        h += "<div style=\"margin-top:6px\"><button class=\"btn pri\" data-do=\"edit-sanctum-refine\">✨ ขัดเกลาคุณภาพอุปกรณ์ทันที</button></div>";
+        h += "<div class=\"muted\" style=\"margin-bottom:4px\">พบอุปกรณ์ T3–T7 ที่พร้อมขัดเกลา <b>" + refinableGear.length + " ชิ้น</b> (ช่างหลอมและศิษย์ที่เหมาะสมจะขัดเกลาด้วยผลึกในคลังโดยอัตโนมัติ):</div>";
+        h += refinableGear.slice(0, 12).map(r => "<div class=\"logrow\"><span><b>" + esc(r.gear.nameTh) + "</b> [T" + r.gear.tier + " · " + r.gear.slot + " · คุณภาพ " + Math.round((r.gear.q || 1) * 100) + "%]</span><span class=\"muted\">" + esc(r.ownerName) + "</span></div>").join("");
       }
       h += "</div>";
     } else if (tab === "backup") {
@@ -8684,7 +8639,7 @@
       h += '<div class="muted" style="margin-bottom:8px">เครื่องมือทดลองสำหรับผู้สังเกตการณ์ — ไม่ใช่ส่วนหนึ่งของระบบสำนักตามปกติ ใช้ดูว่า NPC ตัดสินใจอย่างไรเมื่อเกิดเหตุ</div>';
       h += [['stones', '💎 มอบศิลา 1,000'], ['food', '🍚 มอบเสบียง'], ['heal', '✨ รักษาทุกคนจนหาย']].map(t => '<button class="btn" data-do="tool" data-arg="' + t[0] + '">' + t[1] + '</button>').join('');
     } else {
-      h += '<div class="card"><b>สำนักเมฆาหยก v' + esc((g.SIM && g.SIM.PATCH_VERSION) || '3.9.6') + ' · ยุทธภพและสายวิชา</b><div class="muted">เกมจำลองสำนักยุทธภพแบบ sandbox — NPC ทุกคนมี “แกนมนุษย์” ชุดเดียวกัน 155 มิติ (บุคลิก 14 · คุณค่า 8 · กาย 22 · ปัญญา 18 · สังคม 7 · อารมณ์ 7 · ความสนใจ 24 · พรสวรรค์ 6 · ความถนัด · ทักษะ) ตัดสินใจเองจากตัวตน ไม่มีสคริปต์ตายตัว</div></div><div class="card"><b>ข้อมูลเกม</b><div class="muted">เมล็ดโลก: ' + esc(G && G.W ? G.W.seed : '—') + ' · เวอร์ชันแกน: ' + esc(HC.FINGERPRINT) + '<br>ข้อมูลวิถี/โอสถ/คัมภีร์/อสูรสกัดจาก Jianghu Universal Game Data Pack v1</div></div>';
+      h += '<div class="card"><b>JianghuSect 2 · สำนักเมฆาหยก v' + esc((g.SIM && (g.SIM.DISPLAY_VERSION || g.SIM.PATCH_VERSION)) || '3.17.0') + ' · โลกยุทธภพและสายวิชา</b><div class="muted">เกมจำลองสำนักยุทธภพแบบ sandbox — NPC ทุกคนมี “แกนมนุษย์” ชุดเดียวกัน 155 มิติ (บุคลิก 14 · คุณค่า 8 · กาย 22 · ปัญญา 18 · สังคม 7 · อารมณ์ 7 · ความสนใจ 24 · พรสวรรค์ 6 · ความถนัด · ทักษะ) ตัดสินใจเองจากตัวตน ไม่มีสคริปต์ตายตัว</div></div><div class="card"><b>ข้อมูลเกม</b><div class="muted">เมล็ดโลก: ' + esc(G && G.W ? G.W.seed : '—') + ' · เวอร์ชันแกน: ' + esc(HC.FINGERPRINT) + '<br>ข้อมูลวิถี/โอสถ/คัมภีร์/อสูรสกัดจาก Jianghu Universal Game Data Pack v1</div></div>';
     }
     return h;
   };
@@ -8745,10 +8700,12 @@
     const archs = (g.SECT && g.SECT.ARCHETYPES) ? Object.values(g.SECT.ARCHETYPES) : [];
     const curArch = (g.SECT && g.SECT.ARCHETYPES && g.SECT.ARCHETYPES[UI.selectedArchetype]) || archs[0] || { nameTh: 'สำนักกระบี่เซียน', titleTh: 'วิถีกระบี่เหินเมฆา', descTh: '', subs: [], techs: [] };
 
-    let h = '<h1>🏯 สำนักเมฆาหยก</h1><div class="sub">เกมจำลองสำนักยุทธภพ · NPC ทุกคนคิดและใช้ชีวิตเอง<br>เลือก “ชุดวิชาประจำสำนักเริ่มต้น” และ “เจ้าสำนัก” ผู้กำหนดชะตาสำนักจริง ๆ</div>';
+    let h = '<h1>🏯 สำนักเมฆาหยก</h1><div class="sub">โลกยุทธภพที่ดำเนินไปเอง · NPC ทุกคนคิดและใช้ชีวิตเอง<br>เฝ้ามองชีวิตและผลของการตัดสินใจ — เลือกสำนักเริ่มต้นและเจ้าสำนักผู้กุมชะตายุทธภพ</div>';
+
+    h += (hasAuto() ? '<button id="stAuto" class="btn pri" style="width:100%;margin:0 0 8px">▶ เล่นต่อจากออโตเซฟ (' + esc(localStorage.getItem('jhs_auto_meta') || '') + ')</button>' : '') + '<div class="row" style="gap:8px;margin:0 0 10px"><button id="stReroll" style="flex:1">🎲 สุ่มผู้สมัครชุดใหม่</button><button id="stLoad" style="flex:1">📂 โหลดเกมที่บันทึก</button></div>';
 
     if (archs.length) {
-      h += '<h3 style="margin-top:10px">⚔️ เลือกชุดสำนักเริ่มต้น (Sect Archetype)</h3>';
+      h += '<details style="margin:6px 0 10px"><summary style="cursor:pointer;font-weight:700;color:var(--gold);padding:6px 2px">⚔️ เลือกชุดสำนักเริ่มต้น (' + esc(curArch.nameTh) + ' · ' + archs.length + ' รูปแบบ)</summary>';
       h += '<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap">';
       archs.forEach(a => {
         const isSel = a.id === curArch.id;
@@ -8757,7 +8714,7 @@
         h += '<div style="font-size:10px;color:var(--gold);margin-top:2px">' + a.techs.length + ' วิชา · ' + a.subs.length + ' สายย่อย</div>';
         h += '</button>';
       });
-      h += '</div>';
+      h += '</div></details>';
       h += '<div class="card" style="margin-bottom:12px;background:rgba(255,255,255,0.03)"><div class="muted">' + esc(curArch.descTh) + '</div><div style="font-size:11.5px;margin-top:4px"><b>สายย่อยเริ่มต้นในสำนัก:</b> ' + curArch.subs.map(s => (CULT.subInfo(curArch.path, s) || { nameTh: s }).nameTh).join(', ') + '</div></div>';
     }
 
@@ -8768,7 +8725,7 @@
       h += '<div style="margin-top:6px">' + ['openness', 'strictness', 'meritocracy', 'expansion', 'generosity', 'secrecy'].map(k => bar(SECT.POLICY_TH[k], s[k], { wide: true, color: '#4fb2f2', txt: SECT.policyLabel(k, s[k]) })).join('') + '</div><div class="muted">จะผลักสำนักไปทาง: <b style="color:var(--gold)">' + esc(SECT.FOCUS_TH[top]) + '</b> · สนใจ' + c.identity.loves.map(esc).join(' / ') + '</div>';
       h += '<button class="btn pri" data-pick="' + c.idx + '">เลือกท่านนี้เป็นเจ้าสำนัก</button></div>';
     });
-    h += '<div class="row" style="gap:8px;margin:10px 0"><button id="stReroll" style="flex:1">🎲 สุ่มผู้สมัครชุดใหม่</button><button id="stLoad" style="flex:1">📂 โหลดเกมที่บันทึก</button></div>' + (hasAuto() ? '<button id="stAuto" class="btn pri" style="width:100%;margin:0 0 8px">▶ เล่นต่อจากออโตเซฟ (' + esc(localStorage.getItem('jhs_auto_meta') || '') + ')</button>' : '') + '<div class="muted" style="text-align:center">เมล็ดโลก ' + esc(seed) + ' (เมล็ดเดียวกัน = โลกเดียวกัน)</div>';
+    h += '<div class="muted" style="text-align:center">เมล็ดโลก ' + esc(seed) + ' (เมล็ดเดียวกัน = โลกเดียวกัน)</div>';
     st.innerHTML = h; drawPortraitsCands(st, cands);
     st.querySelectorAll('[data-pick-arch]').forEach(b => b.onclick = () => { UI.selectedArchetype = b.dataset.pickArch; UI.showStart(seed); });
     st.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { st.classList.add('hidden'); UI.G.newGame(seed, +b.dataset.pick, UI.selectedArchetype || 'sword'); });
@@ -9027,7 +8984,7 @@
   const _origRWorldEp = UI.rWorld;
   UI.rWorld = () => {
     let html = _origRWorldEp();
-    if (UI.tab !== 'sects') return html;
+    if (['map', 'polities', 'exp', 'visitors', 'clues', 'content', 'ecology', 'disc', 'hist'].includes(UI.tab)) return html;
     const W = UI.G && UI.G.W;
     if (!W || !W.world || !W.world.uniqueCrowns) return html;
     const crowns = Object.values(W.world.uniqueCrowns);

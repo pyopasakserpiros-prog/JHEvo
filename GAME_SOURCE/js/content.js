@@ -263,6 +263,7 @@
     if(!Number.isFinite(quote)||quote<=0||!Number.isSafeInteger(Math.round(quote))) return {ok:false,reason:'invalid-price'};
     const total=Math.round(quote);
     if(buyer.kind==='trader') {
+      if(seller.inv.spawnedRecipes && seller.inv.spawnedRecipes.includes(id)) return {ok:false,reason:'spawned-scroll-unsellable'};
       if(!(buyer.untilDay>=W.day)||!Number.isFinite(buyer.stones)||buyer.stones<total) return {ok:false,reason:'insufficient-buyer-stones'};
       seller.inv.recipes=seller.inv.recipes.filter(x=>x!==id);
       buyer.stones-=total;
@@ -303,14 +304,18 @@
     dest.inv.recipes=Array.isArray(dest.inv.recipes)?dest.inv.recipes:[];
     if(dest!==actor && dest.inv.recipes.includes(id)) return {ok:false,reason:'target-already-holds'};
     if(dest===actor && ownsScroll && C.isRecipeAuthorized(W,actor,id)) return {ok:false,reason:'already-transcribed'};
-    const inkMat='MAT_ORE_CINNABAR_1', stoneCost=8*(r.tier||1);
+    const inkMat='MAT_ORE_CINNABAR_1', inkNeed=Math.max(1, r.tier||1);
+    const stoneCost=Math.max(8*(r.tier||1), Math.round(C.recipeTradePrice(W,id)*1.1));
     let costKind='stones', cost=stoneCost;
-    if(actor.inv.mats && (actor.inv.mats[inkMat]||0)>=1) {
-      actor.inv.mats[inkMat]--;
+    if(actor.inv.mats && (actor.inv.mats[inkMat]||0)>=inkNeed) {
+      actor.inv.mats[inkMat]-=inkNeed;
       if(actor.inv.mats[inkMat]<=0) delete actor.inv.mats[inkMat];
-      costKind='mat'; cost=1;
+      costKind='mat'; cost=inkNeed;
     } else if((actor.inv.stones||0)>=stoneCost) {
       actor.inv.stones-=stoneCost;
+      if(W.world && W.world.resourcePool && Number.isFinite(W.world.resourcePool.stones)) {
+        W.world.resourcePool.stones+=stoneCost;
+      }
     } else {
       return {ok:false,reason:'insufficient-copy-materials'};
     }
@@ -1203,6 +1208,7 @@
   const autoUse=CPE.autoUse;
   C.pillAllowed=(n,key)=>{const i=ECO.pillInfo(key),p=i&&i.effect.compatiblePath;return !!i && (!p || (n.cult && n.cult.path===p));};
   CPE.autoUse=(W,n)=>{
+    if(n && (CULT.isAbstainingFromPills ? CULT.isAbstainingFromPills(n) : ((n.voluntaryVows && n.voluntaryVows.VOW_NO_MEDICINE && n.voluntaryVows.VOW_NO_MEDICINE.active) || (n.daoOath && n.daoOath.upheld && n.daoOath.id==='VOW_ABSTAIN_PILLS')))) return;
     const pills=n&&n.inv&&n.inv.pills;
     let before=0; if(pills){for(const k in pills)before+=pills[k];}
     autoUse(W,n);
@@ -1247,7 +1253,7 @@
         if(!W.sect.knownRecipes.includes(id)) {
           const buyer=W.npcs.find(b=>b!==holder && !b.dead && !b.away && b.post!=='discipline' && b.post!=='censor' && (HC.eff(b,'personality.integrity')<68 || (SECT.relationScore && SECT.relationScore(holder,b)>=25)) && ((b.post===(r.craft==='ALCHEMY'?'alchemy':'forge')) || (b.h.skills[r.craft]||0)>=r.minMastery-10) && (b.inv.stones||0)>=price*1.5 && !(b.inv.recipes||[]).includes(id));
           if(buyer && HC.eff(holder,'values.wealthResource')>62 && W.rng.chance(0.35)) {
-            if(skill>=15 && (holder.inv.stones||0)>=8*(r.tier||1)) C.copyRecipe(W,holder,id);
+            if(skill>=15 && !C.isRecipeAuthorized(W,holder,id)) C.authorizeRecipe(W,holder,id);
             C.tradeRecipe(W,holder,buyer,id,price);
             continue;
           }

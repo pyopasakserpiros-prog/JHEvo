@@ -36,7 +36,7 @@ function check(cond, msg) {
 // 1. Pillar 1: 43-Path Technique Parity, 31 New Legendary Apex Arts, 64 Era-5 Arts & 30 Universal/Multi-Path Arts
 {
   const allPaths = Object.keys(CULT.PATHS);
-  check(allPaths.length === 58, `Expected 43 Grand Dao Paths, got ${allPaths.length}`);
+  check(allPaths.length === 59, `Expected 59 Grand Dao Paths, got ${allPaths.length}`);
 
   // Verify every single one of the 31 newer Grand Dao paths has its Tier-7 Legendary Technique (LEG_V230_<PATH>)
   const newer31Paths = allPaths.slice(12, 43);
@@ -139,8 +139,8 @@ function check(cond, msg) {
 // 4. Pillar 4: SECT.PEAKS Sub-Sanctuaries, 16 Armament Wills, Duet Catalog & Pagoda Floor Drops
 {
   const W = SIM.create('v230-peaks-duets');
-  check(SECT.PEAKS.PATH_SANCTUARY_BLESSINGS && Object.keys(SECT.PEAKS.PATH_SANCTUARY_BLESSINGS).length === 58,
-    'SECT.PEAKS.PATH_SANCTUARY_BLESSINGS must cover all 43 Grand Dao Paths');
+  check(SECT.PEAKS.PATH_SANCTUARY_BLESSINGS && Object.keys(SECT.PEAKS.PATH_SANCTUARY_BLESSINGS).length === 59,
+    'SECT.PEAKS.PATH_SANCTUARY_BLESSINGS must cover all 59 Grand Dao Paths');
   check(Object.keys(SECT.SOUL_FORGE.ARMAMENT_WILLS).length >= 16,
     'SECT.SOUL_FORGE.ARMAMENT_WILLS must cover all 16 weapon classes');
   check(Object.keys(COMBAT.DUET_CATALOG).length >= 8,

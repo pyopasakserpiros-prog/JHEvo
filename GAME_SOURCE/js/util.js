@@ -4,7 +4,7 @@
   'use strict';
   const U = {};
 
-  U.clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  U.clamp = (v, a, b) => (!Number.isFinite(v) ? a : v < a ? a : v > b ? b : v);
   U.lerp = (a, b, t) => a + (b - a) * t;
   U.round1 = v => Math.round(v * 10) / 10;
   U.dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
@@ -71,6 +71,15 @@
     get size() { return this._sz; }
     clear() { this._sz = 0; }
     push(key, val) {
+      if (this._sz >= this.k.length) {
+        const nextCap = this.k.length * 2;
+        const nk = new Float64Array(nextCap);
+        const nv = new Int32Array(nextCap);
+        nk.set(this.k);
+        nv.set(this.v);
+        this.k = nk;
+        this.v = nv;
+      }
       const k = this.k, v = this.v; let i = this._sz++;
       while (i > 0) {
         const p = (i - 1) >> 1;
@@ -81,6 +90,7 @@
       k[i] = key; v[i] = val;
     }
     pop() {
+      if (this._sz <= 0) return -1;
       const k = this.k, v = this.v, top = v[0], n = --this._sz;
       if (n > 0) {
         const lk = k[n], lv = v[n];

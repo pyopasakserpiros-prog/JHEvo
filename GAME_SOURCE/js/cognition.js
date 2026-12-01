@@ -2537,27 +2537,27 @@
         const hm = CULT.hpMax(req);
         req.h.state.hp = Math.min(hm, (req.h.state.hp || hm) + Math.round(hm * 0.25));
         if (Array.isArray(req.inj) && req.inj.length) {
-          req.inj[0].until = Math.max(0, (req.inj[0].until || 60) - 180);
-          req.inj = req.inj.filter(x => x.until > 0);
+          req.inj[0].until = Math.max(nowT, (req.inj[0].until || nowT) - 180);
+          req.inj = req.inj.filter(x => x && x.until > nowT);
         }
         pet.status = 'resolved';
         pet.resolvedBy = officer.id;
         pet.resolvedAt = nowT;
         resolved++;
-        break;
+        if (resolved >= 3) break;
       }
       if (pet.kind === 'equipment' && ['forge', 'treasury', 'quartermaster', 'master', 'deputy'].includes(roleId)) {
         if (roleId === 'forge' && ECO.findCatalystRefinementCandidate && ECO.refineGearWithCatalyst) {
           const rc = ECO.findCatalystRefinementCandidate(W, req, { allowByProxySmith: true });
           if (rc && rc.gear && rc.cat) {
-            ECO.refineGearWithCatalyst(W, officer, rc.gear, rc.cat.id);
+            ECO.refineGearWithCatalyst(W, rc.gear.uid || rc.gear, rc.cat.id, officer);
           }
         }
         pet.status = 'resolved';
         pet.resolvedBy = officer.id;
         pet.resolvedAt = nowT;
         resolved++;
-        break;
+        if (resolved >= 3) break;
       }
       if (pet.kind === 'complaint' && ['discipline', 'censor', 'master', 'deputy'].includes(roleId)) {
         req.h.state.stress = Math.max(0, (req.h.state.stress || 0) - 8);
@@ -2569,7 +2569,7 @@
         pet.resolvedBy = officer.id;
         pet.resolvedAt = nowT;
         resolved++;
-        break;
+        if (resolved >= 3) break;
       }
     }
     return resolved;

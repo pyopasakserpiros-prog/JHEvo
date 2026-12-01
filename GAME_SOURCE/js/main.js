@@ -32,6 +32,7 @@
       G.W = prevW; G.acc = prevAcc; G.speed = prevSpeed; HC.nowDay = prevDay; G.err = prevErr; G.errShown = prevErrShown; G.lastRender = prevLastRender;
       if (prevW) {
         prevW.onLog = prevOnLog;
+        if (G.R && G.R.setWorld) G.R.setWorld(prevW);
         if (g.ECO && g.ECO.resetDynamicItems) g.ECO.resetDynamicItems(prevW);
       }
       throw err;
@@ -42,7 +43,7 @@
     bindWorld(W); const m = (W.byId && W.sect && W.byId[W.sect.masterId]) || (W.npcs && W.npcs[0]);
     if (m) {
       G.R.focus(m.x, m.y, 1.1);
-      UI.toast('ยินดีต้อนรับ เจ้าสำนัก ' + m.h.name.given + ' — แตะตัวละครเพื่อดูว่าเขากำลังคิดอะไรอยู่');
+      UI.toast('เข้าสู่โลกยุทธภพ — เฝ้ามองเจ้าสำนัก ' + m.h.name.given + ' และเหล่าศิษย์ดำเนินชีวิต (แตะตัวละครเพื่อดูความคิด)');
     }
   };
   G.load = str => { const W = SIM.deserialize(str); bindWorld(W); };
@@ -54,9 +55,11 @@
       localStorage.setItem('jhs_auto_meta', SIM.dateText(G.W.t));
       G.lastAutosaveError = null;
       G._autosaveWarned = false;
+      G._autoFailCount = 0;
       return true;
     } catch (e) {
       G.lastAutosaveError = e && e.message ? e.message : String(e);
+      G._autoFailCount = (G._autoFailCount || 0) + 1;
       if (UI && UI.toast && !G._autosaveWarned) {
         G._autosaveWarned = true;
         UI.toast('⚠️ บันทึกอัตโนมัติไม่สำเร็จ (พื้นที่จัดเก็บอาจเต็ม): ' + G.lastAutosaveError);
@@ -73,11 +76,12 @@
     const dt = Number.isFinite(ts) && Number.isFinite(last) ? Math.min(5.0, Math.max(0, (ts - last) / 1000)) : 0;
     if (Number.isFinite(ts)) last = ts;
     try {
-      if (G.W && !UI.paused) {
+      if (G.W && !UI.paused && !G.err) {
         G.W.speed = G.speed;
         if (G.speed > 0) {
-          // เก็บ tick ที่ยังประมวลผลไม่ทันไว้ใน accumulator แทนการทิ้งเวลาเงียบ ๆ
-          G.acc += dt * G.speed * TICKS_PER_SEC;
+          // เก็บ tick ที่ยังประมวลผลไม่ทันไว้ใน accumulator โดยจำกัดเพดานเพื่อไม่ให้ค้างสะสมบนมือถือ
+          const maxAcc = Math.max(4, G.speed * TICKS_PER_SEC * 2);
+          G.acc += Math.min(maxAcc, dt * G.speed * TICKS_PER_SEC);
           const t0 = performance.now();
           while (G.acc >= 1) {
             SIM.tick(G.W); G.acc -= 1;
@@ -85,9 +89,12 @@
             if (performance.now() - t0 >= SIM_BUDGET_MS) break;
           }
           R.alpha = G.speed >= 16 ? 1 : Math.min(1, G.acc);
-        } else R.alpha = 1;
+        } else {
+          R.alpha = 1;
+        }
         syncRuntimeTiming();
-        if (G.opts.autosave && ts - G.lastAuto > 180000) { const ok = G.autosave(); G.lastAuto = ok ? ts : (ts - 150000); }
+        const autoInterval = G._autoFailCount ? Math.min(1800000, 60000 * Math.pow(2, Math.min(5, G._autoFailCount - 1))) : 180000;
+        if (G.opts.autosave && ts - G.lastAuto > autoInterval) { G.autosave(); G.lastAuto = ts; }
         // ที่ 16×/32× ลดอัตราวาดภาพเพื่อคืนเวลาประมวลผลให้ NPC; เมื่อหยุดเวลา (0×) วาดเฉพาะเมื่อสถานะ/กล้องเปลี่ยนหรือทุก 120ms
         const renderEvery = G.speed === 0 ? 120 : G.speed >= 96 ? 1000 / 20 : G.speed >= 32 ? 1000 / 30 : G.speed >= 16 ? 1000 / 40 : 0;
         if (!renderEvery || !G.lastRender || ts - G.lastRender >= renderEvery) {
@@ -165,7 +172,7 @@
     const cv = $('map'); G.R = Render.create(cv); UI.init(G); bindTouch(cv);
     const mm = $('minimap'); mm.addEventListener('pointerdown', e => { try { mm.setPointerCapture(e.pointerId); } catch (x) {} mm._d = 1; miniNav(e); }); mm.addEventListener('pointermove', e => { if (mm._d) miniNav(e); }); mm.addEventListener('pointerup', () => mm._d = 0); mm.addEventListener('pointercancel', () => mm._d = 0); mm.addEventListener('lostpointercapture', () => mm._d = 0);
     window.addEventListener('resize', () => { G.R.resize(); }); window.addEventListener('orientationchange', () => setTimeout(() => G.R.resize(), 250));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) G.autosave(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && G.opts.autosave) G.autosave(); });
     G.R.resize(); UI.showStart(); requestAnimationFrame(frame);
   }
   g.addEventListener('error', e => { try { UI.toast('ข้อผิดพลาด: ' + e.message); } catch (x) { } });

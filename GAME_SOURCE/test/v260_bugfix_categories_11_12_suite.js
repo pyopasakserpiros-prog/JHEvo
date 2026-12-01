@@ -135,7 +135,7 @@ function log(msg) { console.log('  ✓ ' + msg); }
 
   // 8. [12A & 12B3] Visual Identity, 31 Grand Dao Relics, Apex Path Arts & Catalog Parity
   assert(Render.GRAND_DAO_RELIC_VISUALS && Object.keys(Render.GRAND_DAO_RELIC_VISUALS).length === 31, 'All 31 REL_V230_* Grand Dao Relics must have dedicated visual profiles');
-  assert.strictEqual(Object.keys(Render.LEGENDARY_ART_VISUALS).length, 50, 'LEGENDARY_ART_VISUALS count must remain 50');
+  assert.strictEqual(Object.keys(Render.LEGENDARY_ART_VISUALS).length, 62, 'LEGENDARY_ART_VISUALS count must remain 62');
   assert.strictEqual(Object.keys(Render.LEGENDARY_GEAR_VISUALS).length, 27, 'LEGENDARY_GEAR_VISUALS count must remain 27');
   assert(Render.APEX_PATH_ART_VISUALS && Render.APEX_PATH_ART_VISUALS.LEG_V240_GOD && Render.APEX_PATH_ART_VISUALS.LEG_V240_CRAFT_CREATION, 'Apex Path Arts LEG_V240_GOD and LEG_V240_CRAFT_CREATION must have visual profiles');
 

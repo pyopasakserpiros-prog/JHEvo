@@ -3,7 +3,7 @@ const assert=require('assert'),g=require('./load');
 g.HC.nowDay=1;
 const rng=new g.U.RNG(214),n=g.HC.generate(rng,{id:'choice',day:1});
 const candidates=g.CULT.majorPathScores(n);
-assert.equal(candidates.length,Object.keys(g.CULT.PATHS).length);
+assert.equal(candidates.length,Object.keys(g.CULT.PATHS).filter(k=>!g.CULT.isPathUnlocked||g.CULT.isPathUnlocked(k)).length);
 assert(candidates.every(x=>Number.isFinite(x.score)));
 // Extra copies of a branch cannot add tickets to a major path lottery.
 const original=g.CULT.pathScores;

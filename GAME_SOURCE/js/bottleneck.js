@@ -187,7 +187,8 @@
         if (!c.bn) c.bn = { since: W.day, plan: null };
         stuck.push(n);
         if (!n.away) BN.decide(W, n);
-        if (c.bn.plan === 'wait' || !c.bn.plan) {
+        const abstains = CULT.isAbstainingFromPills ? CULT.isAbstainingFromPills(n) : !!(n.voluntaryVows && n.voluntaryVows.VOW_NO_MEDICINE && n.voluntaryVows.VOW_NO_MEDICINE.active);
+        if ((c.bn.plan === 'wait' || !c.bn.plan) && !abstains) {
           if (!BN.heldPill(n)) {
             const rawK = c.path + ':' + c.stage;
             rawDemand[rawK] = (rawDemand[rawK] || 0) + 1;
@@ -216,7 +217,10 @@
     Object.keys(rawDemand).forEach(k => {
       const [path, st] = k.split(':'); const key = BN.resolveBreakthroughPillKey({ path, stage: +st }) || ('P:BT_' + path + '_' + st);
       if (ECO.count(W, key) <= 0) return;
-      const cands = stuck.filter(n => n.cult.path === path && n.cult.stage === +st && !BN.heldPill(n) && !n.away).sort((a, b) => scoreFor(W, b) - scoreFor(W, a));
+      const cands = stuck.filter(n => {
+        const abst = CULT.isAbstainingFromPills ? CULT.isAbstainingFromPills(n) : !!(n.voluntaryVows && n.voluntaryVows.VOW_NO_MEDICINE && n.voluntaryVows.VOW_NO_MEDICINE.active);
+        return !abst && n.cult.path === path && n.cult.stage === +st && !BN.heldPill(n) && !n.away;
+      }).sort((a, b) => scoreFor(W, b) - scoreFor(W, a));
       const w = cands[0]; if (!w || scoreFor(W, w) < 0.35) return; // ที่เหลือไปซื้อเองที่ตลาด
       const q = ECO.pillQuality ? ECO.pillQuality(W, key) : 1;
       ECO.take(W, key, 1);
