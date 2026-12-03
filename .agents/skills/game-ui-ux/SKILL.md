@@ -324,3 +324,8 @@ Players reach the map and dedicated kingdom directory through **ยุทธภ�
 ## JS2 v3.17.0 — ศึกดาราคล้อย
 
 `fallen-star` เป็นแผ่นข้อมูลสังเกตการณ์แยก เปิดผ่านปุ่ม `open-fse-watch` ในหน้ายุทธภพ สลับแนวรบด้วย `fse-watch-front` แล้วตาม `atlas-event` จากพิกัดจริง ดูได้โดยไม่เขียนสถานะ/RNG
+
+## JS2 v3.17.0 — จัดหมวดหมู่เมนูและแถบนำทาง 2 ชั้น (UI Menu Categorization)
+- `UI.TAB_GROUPS` (`js/ui.js`) จัดหมวดหมู่แท็บย่อยของ 5 ลิ้นชักหลักแบบ 2 ชั้น (`sect` 13→4 หมวด, `npc` 15→4 หมวด, `world` 10→4 หมวด โดยคง `map`+`polities` อยู่หมวดแรก, `lore` 8→3 หมวด พร้อมนับ `CANON_FACTS.length` แบบไดนามิก, `edit` 7→3 หมวด) และคง `UI.tabs` เป็นอาร์เรย์เต็มครบทุกแท็บเพื่อความเข้ากันได้กับชุดทดสอบและโค้ดเดิม
+- `UI.renderSheetTabs()` แสดงแถบหมวด `.sh-cat-row`, แถบแท็บเฉพาะหมวด `.sh-tab-row`, และปุ่ม `☰ ทุกหมวด` (`data-cat-all="1"`) เปิดสารบัญแบบกริด `.sh-cat-grid` โดยจัดการคลิกภายใน `#shTabs` ไม่เพิ่ม `data-do` และคงนโยบาย Observer-Only 100%
+- `#shExpand` ใน `index.html` สลับคลาส `#sheet.expanded` เพื่อย่อ/ขยายพื้นที่อ่านบนมือถือและเดสก์ท็อป; `UI.rPeople` เพิ่ม `.people-summary-strip`; `UI.rLog` ยุบตัวกรองซ้ำลง `<details class="ui-filter-details">` พร้อมคงช่องค้นหาและพงศาวดารสำนัก; `UI.rMenu` แยกหมวดและสถานะช่องเซฟชัดเจน ตรวจด้วย `node GAME_SOURCE/test/ui_menu_categorization_suite.js`

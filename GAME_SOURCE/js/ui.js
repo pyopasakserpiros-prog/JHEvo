@@ -761,6 +761,12 @@
     $('speedBar').onclick = e => { const b = e.target.closest('button'); if (!b) return; UI.G.speed = +b.dataset.sp; if (UI.G.W) { UI.G.W.speed = UI.G.speed; UI.G.W.runtimeTiming = { pendingTicks: UI.G.acc || 0, speed: UI.G.speed }; } UI.updateHud(true); };
     document.querySelectorAll('#hudBottom button').forEach(b => b.onclick = () => UI.open(b.dataset.nav));
     $('shClose').onclick = () => UI.close();
+    const expBtn = $('shExpand');
+    if (expBtn) expBtn.onclick = () => {
+      UI._sheetExpanded = !UI._sheetExpanded;
+      if ($('sheet') && $('sheet').classList) $('sheet').classList.toggle('expanded', UI._sheetExpanded);
+      expBtn.textContent = UI._sheetExpanded ? '⤡' : '⤢';
+    };
     $('fZoomIn').onclick = () => UI.G.R.zoomAt(UI.G.R.vw / 2, UI.G.R.vh / 2, 1.35);
     $('fZoomOut').onclick = () => UI.G.R.zoomAt(UI.G.R.vw / 2, UI.G.R.vh / 2, 1 / 1.35);
     $('fHome').onclick = () => { UI.G.R.follow = false; UI.G.R.focus(180, 122, 0.9); };
@@ -961,12 +967,148 @@
   };
 
   /* ---------- แผ่นข้อมูล ---------- */
-  UI.close = () => { UI.atlasDragging = false; UI.sheet = null; UI.tab = null; $('sheet').classList.remove('show'); document.querySelectorAll('#hudBottom button').forEach(b => b.classList.remove('on')); if (!UI.G.W) $('start').classList.remove('hidden'); UI.updateHud(true); };
+  UI.TAB_GROUPS = {
+    sect: [
+      { id: 'gov', label: '🏛️ ปกครอง', tabs: ['over', 'council', 'policy', 'posts'] },
+      { id: 'peaks_dao', label: '⛰️ ยอดเขา/มรดก', tabs: ['peaks', 'lineage', 'dao', 'visuals'] },
+      { id: 'econ', label: '📦 คลัง/ร้านค้า', tabs: ['stockItems', 'stock', 'shop'] },
+      { id: 'lib_bld', label: '📚 คัมภีร์/อาคาร', tabs: ['library', 'bld'] }
+    ],
+    npc: [
+      { id: 'core', label: '🪪 ภาพรวม/ตบะ', tabs: ['ov', 'meridian', 'sub', 'elem'] },
+      { id: 'martial', label: '⚔️ วิชา/ของ', tabs: ['tech', 'bag', 'pets'] },
+      { id: 'traits', label: '🧠 คุณลักษณะ', tabs: ['self', 'body', 'mind', 'skill'] },
+      { id: 'social', label: '💞 สายสัมพันธ์', tabs: ['lineage', 'rel', 'life', 'cmp'] }
+    ],
+    world: [
+      { id: 'geo', label: '🗺️ แผนที่/แคว้น', tabs: ['map', 'polities'] },
+      { id: 'travel', label: '🚩 เดินทาง/ข่าว', tabs: ['exp', 'visitors', 'clues'] },
+      { id: 'explore', label: '🌿 สำรวจ/นิเวศ', tabs: ['disc', 'content', 'ecology'] },
+      { id: 'sects', label: '🏯 สำนัก/ประวัติ', tabs: ['sects', 'hist'] }
+    ],
+    lore: [
+      { id: 'epochs', label: '⏳ ยุคสมัย/คลัง', tabs: ['eras', 'chaos_e0_e1', 'chronicles'] },
+      { id: 'world_hist', label: '🏛️ แคว้น/บุคคล', tabs: ['empires', 'figures', 'living'] },
+      { id: 'myth', label: '🌌 จักรวาล/ศาสตรา', tabs: ['cosmos', 'arsenal'] }
+    ],
+    edit: [
+      { id: 'npc_pet', label: '🧙 ตัวละคร/อสูร', tabs: ['char', 'pet'] },
+      { id: 'items', label: '✨ เสกของ/ถุง', tabs: ['spawn', 'bag'] },
+      { id: 'world_bak', label: '🏛️ โลก/สำรอง', tabs: ['dip', 'sanctum', 'backup'] }
+    ]
+  };
+  UI._tabCatBySheet = {};
+  UI._lastTabByCat = {};
+  UI._tabAllOpen = false;
+  UI._sheetExpanded = false;
+
+  UI.renderSheetTabs = () => {
+    const el = $('shTabs');
+    if (!el) return;
+    const tabs = UI.tabs || [];
+    if (!tabs.length) {
+      if (el.style) el.style.display = 'none';
+      if (el.classList) el.classList.remove('grouped');
+      el.innerHTML = '';
+      return;
+    }
+    if (el.style) el.style.display = 'flex';
+    const groups = UI.TAB_GROUPS && UI.TAB_GROUPS[UI.sheet];
+    if (el.classList) el.classList.toggle('grouped', !!groups);
+    if (!groups || !groups.length) {
+      el.innerHTML = '<div class="sh-tab-row sh-flat">' + tabs.map(t => '<button type="button" data-t="' + t[0] + '" class="' + (t[0] === UI.tab ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
+      const onBtn = el.querySelector && el.querySelector('.sh-tab-row button.on');
+      if (onBtn && typeof onBtn.scrollIntoView === 'function') onBtn.scrollIntoView({ block: 'nearest', inline: 'center' });
+      return;
+    }
+    const tabById = {};
+    tabs.forEach(t => { tabById[t[0]] = t[1]; });
+    let activeGroup = groups.find(grp => grp.tabs.includes(UI.tab));
+    if (!activeGroup && UI._tabCatBySheet[UI.sheet]) activeGroup = groups.find(grp => grp.id === UI._tabCatBySheet[UI.sheet]);
+    if (!activeGroup) activeGroup = groups[0];
+    UI._tabCatBySheet[UI.sheet] = activeGroup.id;
+    if (activeGroup.tabs.includes(UI.tab)) UI._lastTabByCat[UI.sheet + ':' + activeGroup.id] = UI.tab;
+
+    let html = '<div class="sh-cat-row">' + groups.map(grp =>
+      '<button type="button" data-cat="' + grp.id + '" class="' + (grp.id === activeGroup.id ? 'on' : '') + '">' + grp.label + '</button>'
+    ).join('') + '<button type="button" class="sh-cat-all' + (UI._tabAllOpen ? ' on' : '') + '" data-cat-all="1" title="ดูสารบัญทุกหมวด">' + (UI._tabAllOpen ? '✕ ปิดสารบัญ' : '☰ ทุกหมวด') + '</button></div>';
+
+    if (UI._tabAllOpen) {
+      html += '<div class="sh-cat-grid">' + groups.map(grp => {
+        const items = grp.tabs.filter(id => tabById[id] != null).map(id =>
+          '<button type="button" data-t="' + id + '" class="' + (id === UI.tab ? 'on' : '') + '">' + tabById[id] + '</button>'
+        ).join('');
+        return '<div class="sh-cat-group"><div class="sh-cat-title">' + grp.label + '</div><div class="sh-cat-items">' + items + '</div></div>';
+      }).join('') + '</div>';
+    } else {
+      const groupedSet = new Set();
+      groups.forEach(grp => grp.tabs.forEach(id => groupedSet.add(id)));
+      const rowIds = activeGroup.tabs.filter(id => tabById[id] != null);
+      tabs.forEach(t => { if (!groupedSet.has(t[0])) rowIds.push(t[0]); });
+      html += '<div class="sh-tab-row">' + rowIds.map(id =>
+        '<button type="button" data-t="' + id + '" class="' + (id === UI.tab ? 'on' : '') + '">' + tabById[id] + '</button>'
+      ).join('') + '</div>';
+    }
+    el.innerHTML = html;
+    const onBtn = el.querySelector && el.querySelector('.sh-tab-row button.on');
+    if (onBtn && typeof onBtn.scrollIntoView === 'function') onBtn.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+
+  UI.close = () => {
+    UI.atlasDragging = false;
+    UI._tabAllOpen = false;
+    UI._sheetExpanded = false;
+    UI.sheet = null;
+    UI.tab = null;
+    const sh = $('sheet');
+    if (sh && sh.classList) { sh.classList.remove('show'); sh.classList.remove('expanded'); }
+    const expBtn = $('shExpand');
+    if (expBtn) expBtn.textContent = '⤢';
+    document.querySelectorAll('#hudBottom button').forEach(b => b.classList.remove('on'));
+    if (!UI.G.W) $('start').classList.remove('hidden');
+    UI.updateHud(true);
+  };
   function show(kind, title, tabs, active, tall) {
-    UI.sheet = kind; UI.tab = active; UI.tabs = tabs || []; $('sheet').classList.add('show'); $('sheet').classList.toggle('tall', !!tall); $('sheet').classList.toggle('wide-log', kind === 'log' || kind === 'lore'); $('shTitle').innerHTML = title;
-    $('shTabs').style.display = tabs && tabs.length ? 'flex' : 'none';
-    $('shTabs').innerHTML = (tabs || []).map(t => '<button data-t="' + t[0] + '" class="' + (t[0] === active ? 'on' : '') + '">' + t[1] + '</button>').join('');
-    $('shTabs').onclick = e => { const b = e.target.closest('button'); if (b) { UI.tab = b.dataset.t; if (UI.sheet === 'log') UI.logFilters = new Set([UI.tab]); UI.render(); } };
+    UI.sheet = kind; UI.tab = active; UI.tabs = tabs || []; UI._tabAllOpen = false; UI._sheetExpanded = false;
+    const sh = $('sheet');
+    if (sh && sh.classList) {
+      sh.classList.add('show');
+      sh.classList.toggle('tall', !!tall);
+      sh.classList.toggle('wide-log', kind === 'log' || kind === 'lore');
+      sh.classList.remove('expanded');
+    }
+    const expBtn = $('shExpand');
+    if (expBtn) expBtn.textContent = '⤢';
+    $('shTitle').innerHTML = title;
+    UI.renderSheetTabs();
+    const shTabsEl = $('shTabs');
+    if (shTabsEl) {
+      shTabsEl.onclick = e => {
+        const allBtn = e.target.closest('[data-cat-all]');
+        if (allBtn) { UI._tabAllOpen = !UI._tabAllOpen; UI.renderSheetTabs(); return; }
+        const catBtn = e.target.closest('[data-cat]');
+        if (catBtn) {
+          const catId = catBtn.dataset.cat;
+          const groups = UI.TAB_GROUPS && UI.TAB_GROUPS[UI.sheet];
+          const grp = groups && groups.find(x => x.id === catId);
+          if (grp && grp.tabs.length) {
+            UI._tabCatBySheet[UI.sheet] = catId;
+            UI._tabAllOpen = false;
+            const prev = UI._lastTabByCat[UI.sheet + ':' + catId];
+            UI.tab = (prev && grp.tabs.includes(prev)) ? prev : grp.tabs[0];
+            UI.render();
+          }
+          return;
+        }
+        const b = e.target.closest('[data-t]');
+        if (b) {
+          UI.tab = b.dataset.t;
+          UI._tabAllOpen = false;
+          if (UI.sheet === 'log') UI.logFilters = new Set([UI.tab]);
+          UI.render();
+        }
+      };
+    }
     document.querySelectorAll('#hudBottom button').forEach(b => b.classList.toggle('on', b.dataset.nav === kind));
     $('selInfo').classList.remove('show');
   }
@@ -984,6 +1126,7 @@
     else if (kind === 'fallen-star') show('fallen-star', '🌠 หอสังเกตการณ์ดาราคล้อย', [], null, true);
     else if (kind === 'lore') {
       const loreBookCount = JD ? new Set(Object.keys(JD).filter(k => k.startsWith('LORE_CHRONICLE_') && JD[k] && typeof JD[k] === 'object').map(k => JD[k])).size : 0;
+      const canonFactCount = (EXPED && EXPED.LIVING_LORE && Array.isArray(EXPED.LIVING_LORE.CANON_FACTS)) ? EXPED.LIVING_LORE.CANON_FACTS.length : 41;
       show('lore', '📜 พงศาวดารและตำนานโลก (Master Lore Compendium)', [
         ['eras', '⏳ 6 มหายุคสมัย'],
         ['chaos_e0_e1', '📖 มหากาพย์ยุค 0–1'],
@@ -992,7 +1135,7 @@
         ['figures', '🧙‍♂️ 60 ยอดคนตำนาน'],
         ['cosmos', '🌌 จักรวาล & 6 ราชันอสูร'],
         ['arsenal', '🗡️ ศาสตรา & คัมภีร์'],
-        ['living', '📖 บันทึกพื้นถิ่น 40 เรื่อง']
+        ['living', '📖 บันทึกพื้นถิ่น ' + canonFactCount + ' เรื่อง']
       ], arg || 'eras', true);
     }
     else if (kind === 'edit') {
@@ -1966,6 +2109,7 @@
 
   UI.render = () => {
     const G = UI.G, W = G.W, body = $('shBody'); if (!UI.sheet) return; const keepScroll = body.scrollTop;
+    UI.renderSheetTabs();
     let html = '';
     switch (UI.sheet) {
       case 'people': html = UI.rPeople(); break;
@@ -2110,7 +2254,13 @@
 
   /* ----- ผู้คน ----- */
   UI.rPeople = () => {
-    const W = UI.G.W; let list = W.npcs.filter(n => !n.dead && !n.exiled); const q = (UI.pq || '').trim(); if (q) list = list.filter(n => HC.fullName(n).includes(q) || SECT.title(n).includes(q));
+    const W = UI.G.W;
+    const allAlive = W.npcs.filter(n => !n.dead && !n.exiled);
+    const cultCount = allAlive.filter(n => !!n.cult).length;
+    const mortalCount = allAlive.length - cultCount;
+    const awayCount = allAlive.filter(n => !!n.away).length;
+    let list = allAlive.slice();
+    const q = (UI.pq || '').trim(); if (q) list = list.filter(n => HC.fullName(n).includes(q) || SECT.title(n).includes(q));
     const tab = UI.tab;
     const trackedIds = (W.sect && W.sect.trackedNpcIds) || [];
     const trackedSet = new Set(trackedIds);
@@ -2123,7 +2273,8 @@
     else if (tab === 'cult') list.sort((a, b) => (b.cult ? CULT.power(b) : 0) - (a.cult ? CULT.power(a) : 0));
     else list.sort((a, b) => a.h.state.mood - b.h.state.mood);
     const cap = SECT.housingCapacity ? SECT.housingCapacity(W) : 46;
-    const head = '<input id="pq" type="search" placeholder="ค้นหาชื่อ/ตำแหน่ง…" value="' + esc(UI.pq || '') + '" style="margin-bottom:8px"><div class="muted" style="margin-bottom:6px">' + (tab === 'tracked' ? 'สมาชิกที่ติดตาม ' + list.length + ' คน' : 'สมาชิก ' + list.length + '/' + cap + ' คน (เพดานที่พักสูงสุด 100 คน)') + ' · แตะเพื่อดูตัวตนเต็ม</div>';
+    const sumStrip = '<div class="people-summary-strip"><span class="chip g">👥 ' + allAlive.length + '/' + cap + ' คน</span><span class="chip b">🧘 ผู้ฝึกตน ' + cultCount + '</span><span class="chip">🌾 ปุถุชน ' + mortalCount + '</span>' + (awayCount ? '<span class="chip v">🧭 เดินทาง ' + awayCount + '</span>' : '') + '</div>';
+    const head = sumStrip + '<input id="pq" type="search" placeholder="ค้นหาชื่อ/ตำแหน่ง…" value="' + esc(UI.pq || '') + '" style="margin-bottom:8px"><div class="muted" style="margin-bottom:6px">' + (tab === 'tracked' ? 'สมาชิกที่ติดตาม ' + list.length + ' คน' : 'สมาชิก ' + list.length + '/' + cap + ' คน (เพดานที่พักสูงสุด 100 คน)') + ' · แตะเพื่อดูตัวตนเต็ม</div>';
     if (tab === 'tracked' && !list.length) {
       return head + '<div class="card" style="margin-top:10px;text-align:center"><div class="muted">ยังไม่มีศิษย์ที่ติดตามในขณะนี้</div><div style="margin-top:6px;font-size:12.5px;line-height:1.6">แตะที่ชื่อศิษย์คนใดก็ได้ แล้วกดปุ่ม <b>⭐ ติดตามตัวละคร</b> เพื่อปักหมุดติดตามความคืบหน้า<br>หรือเลือกศิษย์ที่ต้องการติดตามจากแท็บอื่น</div><div style="margin-top:8px"><button class="btn pri" data-do="open-people" data-arg="rank">👥 ไปหน้ารายชื่อศิษย์ทั้งหมด</button></div></div>';
     }
@@ -4127,14 +4278,19 @@
       UI.logFilters = new Set([UI.tab]);
     }
 
-    let h = '<div class="log-filter-bar" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">';
+    const activeFilterLbls = Array.from(UI.logFilters).map(k => (LOG_GROUPS[k] && LOG_GROUPS[k][0]) || k).join(', ');
+    let h = '<details class="ui-filter-details"><summary>🎛️ เลือกกรองหลายหมวดพร้อมกัน <span class="chip g">' + esc(activeFilterLbls || 'ทั้งหมด') + '</span></summary>';
+    h += '<div class="log-filter-bar" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">';
     for (const k in LOG_GROUPS) {
       const active = UI.logFilters.has(k);
       h += '<button type="button" class="chip ' + (active ? 'ok' : '') + '" data-do="logfilter" data-arg="' + k + '" style="cursor:pointer;padding:6px 11px;font-size:12px;' + (active ? 'border-color:var(--gold);font-weight:bold;background:rgba(233,205,133,.18)' : '') + '">' + LOG_GROUPS[k][0] + '</button>';
     }
-    h += '</div>';
+    h += '</div></details>';
 
-    if (UI.logFilters.has('all')) h += '<details class="lineage-chronicle"><summary>📜 พงศาวดารสายสืบทอด</summary>' + UI.lineageHistory(W) + '</details>';
+    if (UI.logFilters.has('all')) {
+      h += '<div class="ui-sec-label">📚 พงศาวดาร & สายสืบทอดสำนัก</div>';
+      h += '<details class="lineage-chronicle"><summary>📜 พงศาวดารสายสืบทอด</summary>' + UI.lineageHistory(W) + '</details>';
+    }
     if (UI.logFilters.has('all')) {
       const filter = UI.chronicleFilter || 'all', id = UI.chronicleNpcId;
       h += '<details class="lineage-chronicle" open><summary>📖 พงศาวดารสำนัก</summary><div class="chronicle-filters">' + [['all','ทั้งหมด'],['people','👥 ผู้คน'],['cult','✨ ทะลวง/จิตใจ'],['battle','⚔️ ศึก'],['heritage','🗡️ คัมภีร์/ศาสตรา/ฮวงจุ้ย'],['economy','🐪 การค้า/ประมูล']].map(([k,v]) => '<button class="btn ' + (filter === k ? 'pri' : '') + '" data-do="chronicle-filter" data-arg="' + k + '">' + v + '</button>').join('') + '</div>';
@@ -4178,6 +4334,7 @@
 
       /* ---------- JS2-v2.6.0: News Intake Settings vs Archive Filters, Periodic Digest & Story Threads ---------- */
       if (EXPED && EXPED.ensureNewsPrefs) {
+        h += '<div class="ui-sec-label">📡 การรับข่าว & สมุดสรุปสถานการณ์</div>';
         const np = EXPED.ensureNewsPrefs(W);
         const unreadSum = EXPED.getUnreadNewsSummary ? EXPED.getUnreadNewsSummary(W) : { totalUnread: 0, unreadCritical: 0 };
         const winDays = UI.digestWindowDays || 7;
@@ -4375,6 +4532,7 @@
       }
     }
 
+    h += '<div class="ui-sec-label">📰 จดหมายเหตุยุทธภพ & บันทึกรายเหตุการณ์</div>';
     h += '<div class="log-subfilter-bar" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">';
     Object.keys(LOG_SUBFILTERS).forEach(sk => {
       const on = (UI.logSubFilter || 'all') === sk;
@@ -4446,12 +4604,14 @@
         return true;
       });
 
+      const hasWorldFilter = cFilter !== 'all' || fFilter !== 'all' || sevFilter !== 'all' || epFilter !== 'all' || winFilter > 0 || thFilter !== 'all' || unreadOnly;
       h += '<details class="lineage-chronicle" open><summary>📜 จดหมายเหตุยุทธภพ & พงศาวดารพิราบสื่อสาร (' + filteredChrons.length + '/' + chrons.length + ' ฉบับ)</summary><div class="card" style="border-color:var(--gold);background:rgba(233,205,133,0.04);margin-top:6px">';
-      h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">' + catList.map(([ck, cv]) => '<button class="btn ' + (cFilter === ck ? 'pri' : '') + '" style="padding:2px 7px;font-size:11px" data-do="world-chronicle-cat" data-arg="' + ck + '">' + cv + '</button>').join('') + '</div>';
+      h += '<details class="ui-filter-details"' + (hasWorldFilter ? ' open' : '') + '><summary>🔍 ตัวกรองหมวดหมู่ · รูปแบบ · แหล่งข่าว' + (hasWorldFilter ? ' <span class="chip g">กำลังกรอง</span>' : '') + '</summary>';
+      h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin:6px 0">' + catList.map(([ck, cv]) => '<button class="btn ' + (cFilter === ck ? 'pri' : '') + '" style="padding:2px 7px;font-size:11px" data-do="world-chronicle-cat" data-arg="' + ck + '">' + cv + '</button>').join('') + '</div>';
       h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;align-items:center"><span class="muted" style="font-size:10.5px">รูปแบบพงศาวดาร:</span>' + fmtList.map(([fk, fv]) => '<button class="btn ' + (fFilter === fk ? 'pri' : '') + '" style="padding:1px 6px;font-size:10.5px" data-do="world-chronicle-fmt" data-arg="' + fk + '">' + fv + '</button>').join('') + '</div>';
 
       // Archive reading filters (Severity, Epistemic Status, Time Window, Unread, Reset)
-      h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;align-items:center">';
+      h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px;align-items:center">';
       h += '<span class="muted" style="font-size:10.5px">กรองคลังประวัติ:</span>';
       [['all', 'ทุกระดับ'], ['CRITICAL', '🔥 วิกฤต'], ['MAJOR', '⭐ สำคัญ'], ['NOTABLE', '📌 น่าสนใจ']].forEach(([sk, sv]) => {
         h += '<button type="button" class="btn ' + (sevFilter === sk ? 'pri' : '') + '" style="padding:1px 6px;font-size:10.5px" data-do="world-chronicle-sev" data-arg="' + sk + '">' + sv + '</button>';
@@ -4464,7 +4624,7 @@
       });
       h += '<button type="button" class="btn ' + (unreadOnly ? 'pri' : '') + '" style="padding:1px 6px;font-size:10.5px" data-do="world-chronicle-unread">● เฉพาะยังไม่อ่าน</button>';
       h += '<button type="button" class="btn" style="padding:1px 7px;font-size:10.5px" data-do="reset-archive-filters">🔄 ล้างตัวกรองค้นหาทั้งหมด</button>';
-      h += '</div>';
+      h += '</div></details>';
 
       h += '<div style="margin-bottom:8px"><input id="worldChronicleSearch" type="search" placeholder="ค้นหาเหตุการณ์/ชื่อบุคคล/ชื่อสำนัก/แหล่งที่มาในยุทธภพ…" value="' + esc(UI.worldChronicleSearch || '') + '" style="font-size:11.5px;padding:4px 8px;width:100%"></div>';
 
@@ -8558,10 +8718,10 @@
   UI.rMenu = () => {
     const G = UI.G, tab = UI.tab; let h = '';
     if (tab === 'main') {
-      const slots = UI.slotInfo(); h += '<h3>' + (G.W ? 'บันทึก / โหลด' : 'โหลดเกม') + '</h3>';
-      [1, 2, 3].forEach(i => { const s = slots[i]; h += '<div class="card"><b>ช่องที่ ' + i + '</b> <span class="muted">' + (s ? esc(s.text) : 'ว่าง') + '</span><div>' + (G.W ? '<button class="btn pri" data-do="save" data-arg="' + i + '">💾 บันทึก</button>' : '') + (s ? '<button class="btn" data-do="load" data-arg="' + i + '">📂 โหลด</button>' : '') + '</div></div>'; });
-      h += '<div class="card"><b>ไฟล์สำรอง</b><div class="muted">' + (G.W ? 'ส่งออกเป็นไฟล์ เก็บไว้ในเครื่อง หรือนำเข้ามาเล่นต่อ' : 'นำเข้าไฟล์สำรองเพื่อเล่นต่อ') + '</div>' + (G.W ? '<button class="btn" data-do="export">⬇ ส่งออกไฟล์</button>' : '') + '<button class="btn" data-do="import">⬆ นำเข้าไฟล์</button></div>';
-      h += '<div class="card"><button class="btn dan" data-do="new">🔄 เริ่มเกมใหม่ (เลือกเจ้าสำนักใหม่)</button></div>';
+      const slots = UI.slotInfo(); h += '<h3>💾 ' + (G.W ? 'ช่องบันทึกในเบราว์เซอร์' : 'โหลดเกมจากช่องบันทึก') + '</h3>';
+      [1, 2, 3].forEach(i => { const s = slots[i]; h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px"><b>ช่องที่ ' + i + '</b><span class="chip ' + (s ? 'ok' : '') + '">' + (s ? 'มีข้อมูล' : 'ว่าง') + '</span></div><div class="muted" style="margin-bottom:4px">' + (s ? esc(s.text) : 'ยังไม่มีข้อมูลบันทึก') + '</div><div>' + (G.W ? '<button class="btn pri" data-do="save" data-arg="' + i + '">💾 บันทึก</button>' : '') + (s ? '<button class="btn" data-do="load" data-arg="' + i + '">📂 โหลด</button>' : '') + '</div></div>'; });
+      h += '<h3>📁 ไฟล์สำรอง (JSON)</h3><div class="card"><div class="muted" style="margin-bottom:4px">' + (G.W ? 'ส่งออกเป็นไฟล์ เก็บไว้ในเครื่อง หรือนำเข้ามาเล่นต่อ' : 'นำเข้าไฟล์สำรองเพื่อเล่นต่อ') + '</div>' + (G.W ? '<button class="btn" data-do="export">⬇ ส่งออกไฟล์</button>' : '') + '<button class="btn" data-do="import">⬆ นำเข้าไฟล์</button></div>';
+      h += '<h3>🔄 เริ่มใหม่</h3><div class="card"><button class="btn dan" data-do="new">🔄 เริ่มเกมใหม่ (เลือกเจ้าสำนักใหม่)</button></div>';
     } else if (tab === 'tracked') {
       const W = G.W;
       const trackedIds = (W && W.sect && W.sect.trackedNpcIds) || [];
@@ -8616,8 +8776,10 @@
     } else if (tab === 'set') {
       const o = G.opts, effQ = (G.R && G.R.resolveQuality) ? G.R.resolveQuality() : (o.quality || 'standard');
       const qNames = { low: 'ประหยัดพลังงาน', standard: 'มาตรฐาน', high: 'คมชัดสูง' };
+      h += '<h3>🖼️ กราฟิกและรูปแบบคลัง</h3>';
       h += '<div class="card"><b>คุณภาพกราฟิกและการเคลื่อนไหว</b><div class="edit-field" style="margin-top:6px"><label>ระดับความละเอียดภาพ (ใช้งานจริง: ' + esc(qNames[effQ] || effQ) + ')</label><select id="gfxQualitySel">' + [['auto', 'อัตโนมัติ (ปรับตามขนาดจอและเฟรมเรต)'], ['low', 'ประหยัดพลังงาน (Low — ลดเงาและละออง)'], ['standard', 'มาตรฐาน (Standard — สมดุลคมชัด)'], ['high', 'คมชัดสูง (High — เต็มพิกัด DPR 2×)']].map(([k, v]) => '<option value="' + k + '"' + ((o.quality || 'auto') === k ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></div>';
       h += '<label class="sw" style="border-bottom:0;padding-bottom:2px"><span>ลดการเคลื่อนไหว (หยุดอนิเมชันน้ำ/ควัน/ประกาย)</span><input type="checkbox" data-set="reducedMotion" ' + (o.reducedMotion ? 'checked' : '') + '></label><div class="edit-field" style="margin-top:6px"><label>รูปแบบแสดงผลถุงสัมภาระ คลังสำนัก และร้านค้า</label><select id="invViewModeSel"><option value="grid"' + (UI.getInvViewMode() === 'grid' ? ' selected' : '') + '>⊞ ตารางไอคอนแบบแบ่งหน้า (Paginated Icon-Grid)</option><option value="list"' + (UI.getInvViewMode() === 'list' ? ' selected' : '') + '>☰ รายการแบบดั้งเดิม (Classic List View)</option></select></div></div>';
+      h += '<h3>✨ ทัศนียภาพฟ้าดินและรัศมีเซียน</h3>';
       h += '<div class="card" style="border-color:var(--gold)"><b>✨ ทัศนียภาพฟ้าดินและรัศมีเซียน</b><div class="muted" style="font-size:11.5px;margin-top:2px">ควบคุมรัศมีตบะ 9 ขั้น · กระบี่บินโคจร · ปราณศาสตรา 7 ระดับ · ค่ายกลแปดทิศ · นกกระเรียนเซียน และปรากฏการณ์ฟ้าดิน</div>';
       const curPrev = (G.R && G.R.opts && G.R.opts.celestialPreview) || o.celestialPreview || 'AUTO';
       const shaders = (g.Render && g.Render.CELESTIAL_SHADERS) ? Object.values(g.Render.CELESTIAL_SHADERS) : [];
@@ -8633,8 +8795,9 @@
         const isOn = (G.R && G.R.opts && G.R.opts[vk] !== undefined) ? G.R.opts[vk] : (o[vk] !== false);
         return '<button type="button" class="btn' + (isOn ? ' ok' : '') + '" style="padding:3px 8px;font-size:11px" data-do="toggle-vfx-opt" data-arg="' + esc(vk) + '">' + (isOn ? '✓ ' : '○ ') + esc(vl) + '</button>';
       }).join('') + '</div></div>';
+      h += '<h3>🧭 การแสดงผลและการแจ้งเตือน</h3><div class="card">';
       h += [['names', 'แสดงชื่อตัวละคร (ขยายภาพ)'], ['bubbles', 'แสดงไอคอนกิจกรรมเหนือหัว'], ['weather', 'เอฟเฟกต์อากาศ/ใบไม้ร่วง'], ['night', 'กลางคืนมืดลง'], ['toast', 'แจ้งเตือนเหตุการณ์สำคัญ'], ['autosave', 'บันทึกอัตโนมัติ (ทุก 3 นาที)']].map(s => '<label class="sw"><span>' + s[1] + '</span><input type="checkbox" data-set="' + s[0] + '" ' + (o[s[0]] ? 'checked' : '') + '></label>').join('');
-      h += '<div class="muted" style="margin-top:10px">การลากนิ้ว = เลื่อนแผนที่ · บีบนิ้ว = ซูม · แตะตัวละคร/อาคาร = ดูข้อมูล</div>';
+      h += '</div><div class="card muted" style="font-size:11.5px">💡 การลากนิ้ว = เลื่อนแผนที่ · บีบนิ้ว = ซูม · แตะตัวละคร/อาคาร = ดูข้อมูล · ปุ่ม ⤢ บนหัวหน้าต่าง = ขยาย/ย่อหน้าต่าง</div>';
     } else if (tab === 'tools') {
       h += '<div class="muted" style="margin-bottom:8px">เครื่องมือทดลองสำหรับผู้สังเกตการณ์ — ไม่ใช่ส่วนหนึ่งของระบบสำนักตามปกติ ใช้ดูว่า NPC ตัดสินใจอย่างไรเมื่อเกิดเหตุ</div>';
       h += [['stones', '💎 มอบศิลา 1,000'], ['food', '🍚 มอบเสบียง'], ['heal', '✨ รักษาทุกคนจนหาย']].map(t => '<button class="btn" data-do="tool" data-arg="' + t[0] + '">' + t[1] + '</button>').join('');
